@@ -42,6 +42,8 @@ test('restart-phone copy is native iOS only; other platforms say we could not he
   assert.equal(recordingFailureKey('broken', true), 'flowA.errors.recordingFailed');
   assert.equal(recordingFailureKey('broken', true, { systemEnded: true }), 'flowA.errors.tooShort');
   assert.equal(recordingFailureKey('ok', true, { systemEnded: true }), null);
+  assert.equal(recordingFailureKey('ok', true, { failedToRecord: true }), 'flowA.errors.couldNotHear');
+  assert.equal(recordingFailureKey('broken', true, { failedToRecord: true }), 'flowA.errors.couldNotHear');
   assert.equal(recordingFailureKey('broken', false), 'flowA.errors.couldNotHear');
   assert.equal(recordingFailureKey('too-short', true), 'flowA.errors.tooShort');
   assert.match(en.flowA.errors.tooShort, /hold the mic/i);

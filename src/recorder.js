@@ -22,6 +22,7 @@ let maxTimer = null;
 let onEnded = null;
 let endedListener = null;
 let pendingEndReason = null;
+let pendingEndCode = null;
 
 export function setRecordingEndedHandler(fn) {
   onEnded = typeof fn === 'function' ? fn : null;
@@ -31,8 +32,11 @@ export function setRecordingEndedHandler(fn) {
 // consumes it so a phone call is not treated as a stuck microphone.
 export function consumeRecordingEndReason() {
   const reason = pendingEndReason;
+  const code = pendingEndCode;
   pendingEndReason = null;
-  return reason;
+  pendingEndCode = null;
+  if (!reason && !code) return null;
+  return { reason, code };
 }
 
 function useNative() {
@@ -63,9 +67,10 @@ function clearMaxTimer() {
   maxTimer = null;
 }
 
-function noteEnded(reason) {
+function noteEnded(reason, code) {
   clearMaxTimer();
   pendingEndReason = reason || 'ended';
+  pendingEndCode = code || null;
   onEnded?.(pendingEndReason);
 }
 
@@ -80,7 +85,7 @@ function armMaxTimer() {
 function ensureEndedListener() {
   if (endedListener) return;
   endedListener = KidsitVoiceRecorder.addListener('recordingEnded', (event) => {
-    noteEnded(event?.reason || 'ended');
+    noteEnded(event?.reason || 'ended', event?.code);
   }).catch(() => { endedListener = null; });
 }
 
@@ -102,6 +107,7 @@ async function startWebRecording() {
 
 export async function startRecording() {
   pendingEndReason = null;
+  pendingEndCode = null;
   if (useNative()) {
     try {
       ensureEndedListener();

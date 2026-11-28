@@ -1,16 +1,29 @@
 import Foundation
 import Capacitor
 import AVFoundation
+import CoreMedia
 
-/// Duration of a finalized m4a. currentTime is 0 after an interruption
-/// pauses the recorder, so the file is the clock.
-private func durationMsOfFile(_ url: URL) -> Int {
-    if let player = try? AVAudioPlayer(contentsOf: url), player.duration.isFinite, player.duration > 0 {
-        return Int((player.duration * 1000).rounded())
+/// Duration of a finalized m4a. AVAudioFile reads the sample count from the
+/// file header, so it does not wait for AVURLAsset to load. Asset duration
+/// and the recorder clock are fallbacks. A file with audio bytes never
+/// reports 0: 128kbps is about 16 bytes per millisecond.
+private func durationMsOfFile(_ url: URL, byteCount: Int, fallbackSeconds: TimeInterval) -> Int {
+    if let audioFile = try? AVAudioFile(forReading: url) {
+        let rate = audioFile.processingFormat.sampleRate
+        if rate > 0, audioFile.length > 0 {
+            let ms = Int((Double(audioFile.length) / rate * 1000).rounded())
+            if ms > 0 { return ms }
+        }
     }
     let seconds = CMTimeGetSeconds(AVURLAsset(url: url).duration)
     if seconds.isFinite, seconds > 0 {
         return Int((seconds * 1000).rounded())
+    }
+    if fallbackSeconds.isFinite, fallbackSeconds > 0 {
+        return Int((fallbackSeconds * 1000).rounded())
+    }
+    if byteCount > 0 {
+        return max(1, byteCount / 16)
     }
     return 0
 }
@@ -44,6 +57,9 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
     private var fileURL: URL?
     private var recording = false
     private var endingForUser = false
+    private var fallbackSeconds: TimeInterval = 0
+    private var finishHandler: (() -> Void)?
+    private var finishTimeout: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
 
     @objc func startRecording(_ call: CAPPluginCall) {
@@ -104,27 +120,29 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
                 call.resolve(["base64": "", "mimeType": "audio/mp4", "durationMs": 0])
                 return
             }
-            self.finishRecorder()
-            self.unwatchSession()
-            self.deactivateSession()
-            self.recording = false
-            let url = self.fileURL
-            self.fileURL = nil
-            DispatchQueue.global(qos: .userInitiated).async {
-                let data = url.flatMap { try? Data(contentsOf: $0) } ?? Data()
-                // currentTime is 0 after an interruption pauses the recorder.
-                // The finalized file is the clock.
-                let ms = url.map { durationMsOfFile($0) } ?? 0
-                if let url {
-                    try? FileManager.default.removeItem(at: url)
-                }
-                let payload: PluginCallResultData = [
-                    "base64": data.isEmpty ? "" : data.base64EncodedString(),
-                    "mimeType": "audio/mp4",
-                    "durationMs": ms,
-                ]
-                DispatchQueue.main.async {
-                    call.resolve(payload)
+            self.stopRecorderAndWait {
+                let fallback = self.fallbackSeconds
+                self.unwatchSession()
+                self.deactivateSession()
+                self.recording = false
+                let url = self.fileURL
+                self.fileURL = nil
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let data = url.flatMap { try? Data(contentsOf: $0) } ?? Data()
+                    let ms = url.map {
+                        durationMsOfFile($0, byteCount: data.count, fallbackSeconds: fallback)
+                    } ?? 0
+                    if let url {
+                        try? FileManager.default.removeItem(at: url)
+                    }
+                    let payload: PluginCallResultData = [
+                        "base64": data.isEmpty ? "" : data.base64EncodedString(),
+                        "mimeType": "audio/mp4",
+                        "durationMs": ms,
+                    ]
+                    DispatchQueue.main.async {
+                        call.resolve(payload)
+                    }
                 }
             }
         }
@@ -151,7 +169,12 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
 
     public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, !self.endingForUser else { return }
+            guard let self = self else { return }
+            if self.finishHandler != nil {
+                self.fireFinish()
+                return
+            }
+            guard !self.endingForUser else { return }
             // record(forDuration:) hit the 3-minute cap. The file stays for stop().
             if self.recorder === recorder { self.recorder = nil }
             self.recording = false
@@ -163,9 +186,12 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.endingForUser = true
+            if recorder.currentTime > 0 { self.fallbackSeconds = recorder.currentTime }
             recorder.stop()
             if self.recorder === recorder { self.recorder = nil }
             self.recording = false
+            self.unwatchSession()
+            self.deactivateSession()
             self.notifyListeners("recordingEnded", data: [
                 "reason": "error",
                 "code": "FAILED_TO_RECORD",
@@ -204,17 +230,40 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    /// Always stop. An interruption pauses the recorder, so isRecording is
-    /// false and a gated stop() would leave the m4a unfinished.
-    private func stopRecorderAlways() {
-        guard let recorder = recorder else { return }
+    /// Always stop, then wait until audioRecorderDidFinishRecording (or 1s).
+    /// An interruption pauses the recorder, so isRecording is false and a
+    /// gated stop() would leave the m4a unfinished. Reading the file before
+    /// the delegate runs also reports a 0 duration.
+    private func stopRecorderAndWait(_ done: @escaping () -> Void) {
+        endingForUser = true
+        guard let recorder = recorder else {
+            done()
+            return
+        }
+        if recorder.currentTime > 0 {
+            fallbackSeconds = recorder.currentTime
+        }
+        finishHandler = done
+        let timeout = DispatchWorkItem { [weak self] in self?.fireFinish() }
+        finishTimeout = timeout
         recorder.stop()
         self.recorder = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: timeout)
+    }
+
+    private func fireFinish() {
+        finishTimeout?.cancel()
+        finishTimeout = nil
+        let handler = finishHandler
+        finishHandler = nil
+        handler?()
     }
 
     private func finishRecorder() {
         endingForUser = true
-        stopRecorderAlways()
+        guard let recorder = recorder else { return }
+        recorder.stop()
+        self.recorder = nil
     }
 
     private func discardFile() {
@@ -287,12 +336,12 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
 
     private func endFromSystem(_ reason: String) {
         guard recording || recorder != nil else { return }
-        // stop() even when the interruption already paused the recorder.
-        endingForUser = true
-        stopRecorderAlways()
-        // The take stays in fileURL until stop() reads it once. A new
-        // startRecording is allowed and discards whatever is still here.
-        recording = false
-        notifyListeners("recordingEnded", data: ["reason": reason])
+        // Notify only after the file is finalized, so stop() does not read
+        // a half-written m4a. The take stays until stop() returns it once.
+        stopRecorderAndWait { [weak self] in
+            guard let self = self else { return }
+            self.recording = false
+            self.notifyListeners("recordingEnded", data: ["reason": reason])
+        }
     }
 }

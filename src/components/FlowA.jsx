@@ -112,7 +112,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   };
 
   const handleMicStop = async () => {
-    const systemEnded = consumeRecordingEndReason() != null;
+    const ended = consumeRecordingEndReason();
+    const failedToRecord = ended?.code === 'FAILED_TO_RECORD';
+    const systemEnded = ended != null && !failedToRecord;
     holdingRef.current = false;
     if (stage !== 'recording') return;
     if (elapsed < 0.4) {
@@ -129,7 +131,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
         heldMs: elapsed * 1000,
         durationMs: blob?.durationMs,
       });
-      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor(), { systemEnded });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor(), { systemEnded, failedToRecord });
       if (failureKey) {
         setRecError(t(failureKey));
         setStage('idle');

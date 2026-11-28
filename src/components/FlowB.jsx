@@ -75,7 +75,9 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   };
 
   const handleMicStop = async () => {
-    const systemEnded = consumeRecordingEndReason() != null;
+    const ended = consumeRecordingEndReason();
+    const failedToRecord = ended?.code === 'FAILED_TO_RECORD';
+    const systemEnded = ended != null && !failedToRecord;
     holdingRef.current = false;
     if (!recording) return;
     setRecording(false);
@@ -92,7 +94,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
         heldMs: elapsed * 1000,
         durationMs: blob?.durationMs,
       });
-      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor(), { systemEnded });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor(), { systemEnded, failedToRecord });
       if (failureKey) {
         setRecError(t(failureKey));
         return;
