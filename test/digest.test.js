@@ -436,6 +436,13 @@ test('consent copy limits guidance to the current child and still names RevenueC
   assert.match(he.aiConsent.bullet3, /X-RC-User/);
   assert.match(en.aiConsent.bullet3, /anonymous insights/);
   assert.match(he.aiConsent.bullet3, /תובנות אנונימיות/);
+  for (const bag of [en.aiConsent, he.aiConsent, es.aiConsent]) {
+    assert.match(bag.bullet1, /gpt-transcribe/);
+    assert.match(bag.bullet1, /whisper-1/);
+    assert.match(bag.body2, /gpt-transcribe/);
+    assert.match(bag.body2, /whisper-1/);
+    assert.match(bag.body2, /gpt-6-luna/);
+  }
 });
 
 test('Kidsit price phrases stay unchanged', () => {

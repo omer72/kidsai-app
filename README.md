@@ -35,7 +35,7 @@
 | ----- | ---- |
 | UI | React 18 + Vite |
 | Native shell | Capacitor 8 (iOS only) |
-| LLM | OpenAI `gpt-6-luna` (responses), `gpt-transcribe` (transcription) |
+| LLM | OpenAI `gpt-6-luna` (responses), `gpt-transcribe` (transcription, with `whisper-1` as a backup) |
 | Subscriptions | RevenueCat + Apple StoreKit 2 |
 | Storage | localStorage (settings, kids, history) |
 | Type system | None (intentional — plain JS) |
