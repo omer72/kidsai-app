@@ -84,6 +84,14 @@ test('upload file name matches the recorded container', () => {
   assert.equal(audioFileName(''), 'recording.webm');
 });
 
+test('native recording is only used on the iOS app', async () => {
+  const { shouldUseNativeRecorder } = await import('../src/recorder.js');
+  assert.equal(shouldUseNativeRecorder('ios', true), true);
+  assert.equal(shouldUseNativeRecorder('android', true), false);
+  assert.equal(shouldUseNativeRecorder('ios', false), false);
+  assert.equal(shouldUseNativeRecorder('web', false), false);
+});
+
 test('recorder starts as one blob (no timeslice) and keeps every non-empty chunk, including the last one', async () => {
   const started = [];
   class FakeRecorder {
