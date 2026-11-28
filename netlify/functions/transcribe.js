@@ -11,11 +11,14 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Content-Type, X-RC-User, X-App-Version',
 };
 
-// One log token. Control characters would split the line; cap the length so a
-// bogus header can't flood the log. Empty means "the client didn't say".
+// One log token. Anything outside this set is dropped, so a header like
+// "a b uid=evil" cannot add a fake field. Empty means the client didn't say.
 export function normalizeAppVersion(value) {
-  const raw = String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  return raw ? raw.slice(0, 64) : '';
+  const raw = String(value ?? '');
+  if (!raw || raw.length > 64) return '';
+  // No trim: a trailing newline must not become a valid token.
+  if (!/^[A-Za-z0-9 ._()-]+$/.test(raw)) return '';
+  return raw;
 }
 
 export function getTranscribeModel(env = process.env) {

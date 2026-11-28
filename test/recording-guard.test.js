@@ -3,23 +3,43 @@ import test from 'node:test';
 import en from '../src/i18n/en.json' with { type: 'json' };
 import he from '../src/i18n/he.json' with { type: 'json' };
 import { formatAppVersion } from '../src/appVersion.js';
-import { isRecordingTooSmall, MIN_RECORDING_BYTES } from '../src/recordingGuard.js';
+import {
+  BROKEN_HOLD_MS,
+  BROKEN_RECORDING_BYTES,
+  isNativeIosPlatform,
+  recordingFailureKey,
+  recordingVerdict,
+} from '../src/recordingGuard.js';
 
-test('uploads under 8000 bytes are refused, the working 130KB file is not', () => {
-  assert.equal(MIN_RECORDING_BYTES, 8000);
-  assert.equal(isRecordingTooSmall(2100), true);
-  assert.equal(isRecordingTooSmall(7999), true);
-  assert.equal(isRecordingTooSmall(8000), false);
-  assert.equal(isRecordingTooSmall(130673), false);
-  assert.equal(isRecordingTooSmall(0), true);
-  assert.equal(isRecordingTooSmall(undefined), true);
+test('a tiny file is broken only after a real hold', () => {
+  assert.equal(BROKEN_RECORDING_BYTES, 4000);
+  assert.equal(BROKEN_HOLD_MS, 1000);
+  // Stuck iPhone upload: 2100 bytes after the user held and talked.
+  assert.equal(recordingVerdict({ byteLength: 2100, heldMs: 3000 }), 'broken');
+  // Chrome ~16KB/s: a 0.45s "yes" is about 7.5KB and must upload.
+  assert.equal(recordingVerdict({ byteLength: 7500, heldMs: 450 }), 'ok');
+  // Same size after a long hold is a real take, not the 2100-byte failure.
+  assert.equal(recordingVerdict({ byteLength: 7500, heldMs: 2000 }), 'ok');
+  assert.equal(recordingVerdict({ byteLength: 130673, heldMs: 5000 }), 'ok');
+  // Under the floor, but they barely held: not the stuck-session message.
+  assert.equal(recordingVerdict({ byteLength: 3500, heldMs: 700 }), 'ok');
+  assert.equal(recordingVerdict({ byteLength: 0, heldMs: 500 }), 'too-short');
+  assert.equal(recordingVerdict({ byteLength: undefined, heldMs: 2000 }), 'broken');
 });
 
-test('the failure copy tells the user to retry and, if it persists, to restart the phone', () => {
-  assert.match(en.flowA.errors.recordingFailed, /Try again/);
+test('restart-phone copy is native iOS only; other platforms say we could not hear', () => {
+  assert.equal(isNativeIosPlatform('ios', true), true);
+  assert.equal(isNativeIosPlatform('ios', false), false);
+  assert.equal(isNativeIosPlatform('android', true), false);
+  assert.equal(isNativeIosPlatform('web', false), false);
+  assert.equal(recordingFailureKey('broken', true), 'flowA.errors.recordingFailed');
+  assert.equal(recordingFailureKey('broken', false), 'flowA.errors.couldNotHear');
+  assert.equal(recordingFailureKey('too-short', true), 'flowA.errors.tooShort');
+  assert.equal(recordingFailureKey('ok', true), null);
   assert.match(en.flowA.errors.recordingFailed, /restart your phone/i);
-  assert.match(he.flowA.errors.recordingFailed, /נסו שוב/);
   assert.match(he.flowA.errors.recordingFailed, /הפעילו מחדש את הטלפון/);
+  assert.match(en.flowA.errors.couldNotHear, /couldn't hear anything/i);
+  assert.match(he.flowA.errors.couldNotHear, /לא שמענו כלום/);
 });
 
 test('formatAppVersion keeps the store version and the build', () => {
