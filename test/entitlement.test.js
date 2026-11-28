@@ -142,11 +142,47 @@ test('log-only: never denies, still counts, reports no remaining', async () => {
   assert.equal(freeRemaining(after), null);
 });
 
-test('RevenueCat unreachable: fail open', async () => {
+test('RevenueCat unreachable or thrown stays fail-open when enforced', async () => {
   const rc = fakeRevenueCat({ status: 503 });
-  const { denied, grant } = await checkAccess(request('u1'), CORS, { env: ENFORCED, fetchImpl: rc.fetchImpl });
-  assert.equal(denied, null);
-  assert.equal(grant, null);
+  const a = await captureLogs(() => checkAccess(request('u1'), CORS, { env: ENFORCED, fetchImpl: rc.fetchImpl }));
+  assert.equal(a.result.denied, null);
+  assert.equal(a.result.grant, null);
+  assert.equal(a.logs[0], '[auth] allow: fail-open, RevenueCat unreachable (RevenueCat responded 503)');
+
+  const b = await captureLogs(() => checkAccess(request('u1'), CORS, {
+    env: ENFORCED,
+    fetchImpl: async () => { throw new Error('offline'); },
+  }));
+  assert.equal(b.result.denied, null);
+  assert.equal(b.result.grant, null);
+  assert.equal(b.logs[0], '[auth] allow: fail-open, RevenueCat unreachable (offline)');
+});
+
+test('missing RC_SECRET_KEY is a 403 when enforced, with a deny log and no user id', async () => {
+  const uid = '$RCAnonymousID:e5bfa1be4c6441ab9934e30b05d5b7a7';
+  const { result, logs } = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { AUTH_ENFORCE: 'true' },
+  }));
+  assert.equal(result.grant, null);
+  assert.equal(result.denied.status, 403);
+  assert.equal(result.denied.headers.get('Content-Type'), 'application/json');
+  assert.deepEqual(await result.denied.json(), {
+    error: 'subscription required',
+    code: 'not_entitled',
+    free_limit: 3,
+  });
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0], '[auth] deny: RC_SECRET_KEY not set enforce=true');
+  assert.equal(logs[0].includes(uid), false);
+  const viaRequire = await requireEntitlement(request(uid), CORS, { env: { AUTH_ENFORCE: 'true' } });
+  assert.equal(viaRequire.status, 403);
+});
+
+test('missing RC_SECRET_KEY is allowed when enforcement is off', async () => {
+  const { result, logs } = await captureLogs(() => checkAccess(request('u1'), CORS, { env: {} }));
+  assert.equal(result.denied, null);
+  assert.equal(result.grant, null);
+  assert.equal(logs[0], '[auth] allow: fail-open, RC_SECRET_KEY not set');
 });
 
 test('a failed count write does not throw', async () => {

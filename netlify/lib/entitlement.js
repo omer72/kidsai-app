@@ -7,7 +7,9 @@
 //   attribute, so there is no extra storage. Only a successful answer counts.
 // - Log-only until AUTH_ENFORCE=true, so app versions that don't send
 //   X-RC-User keep working while an update rolls out. Requires RC_SECRET_KEY
-//   (RevenueCat secret API key); without it the check is skipped entirely.
+//   (RevenueCat secret API key). If AUTH_ENFORCE is on and the key is missing
+//   at runtime, the request is denied (403). If RevenueCat is unreachable,
+//   the request is still allowed (fail-open).
 
 const ENTITLEMENT_ID = process.env.RC_ENTITLEMENT_ID || 'premium';
 const POSITIVE_TTL = 60 * 60 * 1000;
@@ -76,13 +78,17 @@ function denial(cors, code, limit) {
 //            RevenueCat unreachable); otherwise { uid, entitled, used, limit,
 //            enforce }. Pass it to recordFreeUse() after a successful answer.
 export async function checkAccess(req, cors, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const enforce = isEnforced(env);
+  const limit = freeLimit(env);
   const secret = env.RC_SECRET_KEY;
   if (!secret) {
+    if (enforce) {
+      console.log('[auth] deny: RC_SECRET_KEY not set enforce=true');
+      return { denied: denial(cors, 'not_entitled', limit), grant: null };
+    }
     console.log('[auth] allow: fail-open, RC_SECRET_KEY not set');
     return { denied: null, grant: null };
   }
-  const enforce = isEnforced(env);
-  const limit = freeLimit(env);
   const deny = (reason, code) => {
     console.log(`[auth] ${enforce ? 'DENY' : 'log-only'}: ${reason}`);
     return enforce ? denial(cors, code, limit) : null;

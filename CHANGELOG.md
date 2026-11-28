@@ -19,6 +19,7 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 ### Internal
 - Welcome screen no longer advertises a sign-in flow that doesn't exist (Guideline 2.3.1 hygiene).
 - **Auth logs.** An allowed request now logs one line: `entitled` or `used=n/limit` with `enforce=true|false`, or the fail-open reason (no secret, or RevenueCat unreachable). No user id. `AUTH_ENFORCE` is trimmed before it is read.
+- **Auth fail-closed if the RevenueCat secret is missing.** When `AUTH_ENFORCE` is on and `RC_SECRET_KEY` is not set at runtime, `/api/guidance` and `/api/transcribe` return 403 (`not_entitled`, same body the app already handles). The log is `[auth] deny: RC_SECRET_KEY not set enforce=true`. If RevenueCat itself is unreachable, the request is still allowed. Log-only when enforcement is off.
 
 ---
 
