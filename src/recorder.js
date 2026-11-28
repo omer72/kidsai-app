@@ -9,10 +9,22 @@ export function shouldUseNativeRecorder(platform, isNative) {
   return isNative === true && platform === 'ios';
 }
 
+// The web recorder has no built-in cap. Three minutes is long enough for a
+// story and is the same ceiling the native recorder uses, so a stuck finger
+// cannot record forever on either path.
+export const MAX_RECORDING_MS = 180_000;
+
 let mediaRecorder = null;
 let chunks = [];
 let stream = null;
 let native = false;
+let maxTimer = null;
+let onEnded = null;
+let endedListener = null;
+
+export function setRecordingEndedHandler(fn) {
+  onEnded = typeof fn === 'function' ? fn : null;
+}
 
 function useNative() {
   try {
@@ -22,9 +34,12 @@ function useNative() {
   }
 }
 
+function errorText(err) {
+  return `${err?.code || ''} ${err?.message || ''}`;
+}
+
 function permissionDenied(err) {
-  const code = `${err?.code || ''} ${err?.message || ''}`;
-  return code.includes('MISSING_PERMISSION');
+  return errorText(err).includes('MISSING_PERMISSION');
 }
 
 function base64ToBlob(b64, type) {
@@ -34,21 +49,28 @@ function base64ToBlob(b64, type) {
   return new Blob([bytes], { type });
 }
 
-export async function startRecording() {
-  if (useNative()) {
-    try {
-      await KidsitVoiceRecorder.startRecording();
-    } catch (err) {
-      if (permissionDenied(err)) {
-        const denied = new Error('Microphone permission denied.');
-        denied.name = 'NotAllowedError';
-        throw denied;
-      }
-      throw err;
-    }
-    native = true;
-    return;
-  }
+function clearMaxTimer() {
+  clearTimeout(maxTimer);
+  maxTimer = null;
+}
+
+function armMaxTimer() {
+  clearMaxTimer();
+  maxTimer = setTimeout(() => {
+    maxTimer = null;
+    onEnded?.();
+  }, MAX_RECORDING_MS);
+}
+
+function ensureEndedListener() {
+  if (endedListener) return;
+  endedListener = KidsitVoiceRecorder.addListener('recordingEnded', () => {
+    clearMaxTimer();
+    onEnded?.();
+  }).catch(() => { endedListener = null; });
+}
+
+async function startWebRecording() {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Microphone not available on this device.');
   }
@@ -61,6 +83,33 @@ export async function startRecording() {
   // do not concatenate into a file decoders accept.
   mediaRecorder.start();
   native = false;
+  armMaxTimer();
+}
+
+export async function startRecording() {
+  if (useNative()) {
+    try {
+      ensureEndedListener();
+      await KidsitVoiceRecorder.startRecording();
+      native = true;
+      armMaxTimer();
+      return;
+    } catch (err) {
+      if (permissionDenied(err)) {
+        const denied = new Error('Microphone permission denied.');
+        denied.name = 'NotAllowedError';
+        throw denied;
+      }
+      if (errorText(err).includes('ALREADY_RECORDING')) {
+        native = true;
+        return;
+      }
+      // The plugin failed to start. The web recorder still works on iOS
+      // WKWebView, which is what shipped before this plugin.
+      console.error('native recorder failed, using MediaRecorder:', err?.code || err?.message || err);
+    }
+  }
+  await startWebRecording();
 }
 
 function pickMimeType() {
@@ -70,6 +119,7 @@ function pickMimeType() {
 }
 
 export function stopRecording() {
+  clearMaxTimer();
   if (native) {
     native = false;
     return stopNative();
@@ -104,13 +154,18 @@ async function stopNative() {
     if (!b64) return null;
     // AVAudioRecorder writes an MPEG-4 AAC file. audio/mp4 is the type the
     // working iPhone upload used, and the name becomes recording.mp4.
-    return base64ToBlob(b64, result.mimeType || 'audio/mp4');
+    const blob = base64ToBlob(b64, result.mimeType || 'audio/mp4');
+    if (result.durationMs != null && result.durationMs !== '') {
+      blob.durationMs = Number(result.durationMs);
+    }
+    return blob;
   } catch {
     return null;
   }
 }
 
 export function cancelRecording() {
+  clearMaxTimer();
   if (native) {
     native = false;
     KidsitVoiceRecorder.cancelRecording().catch(() => {});

@@ -85,11 +85,12 @@ test('upload file name matches the recorded container', () => {
 });
 
 test('native recording is only used on the iOS app', async () => {
-  const { shouldUseNativeRecorder } = await import('../src/recorder.js');
+  const { shouldUseNativeRecorder, MAX_RECORDING_MS } = await import('../src/recorder.js');
   assert.equal(shouldUseNativeRecorder('ios', true), true);
   assert.equal(shouldUseNativeRecorder('android', true), false);
   assert.equal(shouldUseNativeRecorder('ios', false), false);
   assert.equal(shouldUseNativeRecorder('web', false), false);
+  assert.equal(MAX_RECORDING_MS, 180_000);
 });
 
 test('recorder starts as one blob (no timeslice) and keeps every non-empty chunk, including the last one', async () => {

@@ -5,7 +5,7 @@ import { Icon } from './Icons';
 import { Avatar, Card, Chip, ConfirmDialog, Label, LiveWaveform, MicButton, PrimaryButton } from './primitives';
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
-import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { cancelRecording, setRecordingEndedHandler, startRecording, stopRecording } from '../recorder';
 import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { useHardwareBack } from '../backbutton';
@@ -82,7 +82,11 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
     setTranscribing(true);
     try {
       const blob = await stopRecording();
-      const verdict = recordingVerdict({ byteLength: blob?.size ?? 0, heldMs: elapsed * 1000 });
+      const verdict = recordingVerdict({
+        byteLength: blob?.size ?? 0,
+        heldMs: elapsed * 1000,
+        durationMs: blob?.durationMs,
+      });
       const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor());
       if (failureKey) {
         setRecError(t(failureKey));
@@ -107,6 +111,13 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
       setTranscribing(false);
     }
   };
+
+  const stopRef = useRef(handleMicStop);
+  stopRef.current = handleMicStop;
+  useEffect(() => {
+    setRecordingEndedHandler(() => { stopRef.current?.(); });
+    return () => setRecordingEndedHandler(null);
+  }, []);
 
   return (
     <div style={{ padding: '12px 16px 140px' }}>
