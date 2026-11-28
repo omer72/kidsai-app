@@ -6,7 +6,7 @@ import { Avatar, Card, Chip, ConfirmDialog, GhostButton, LiveWaveform, MicButton
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
 import { startRecording, stopRecording, cancelRecording } from '../recorder';
-import { isRecordingTooSmall } from '../recordingGuard';
+import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { kidAgeYears } from '../storage';
 import { useHardwareBack } from '../backbutton';
@@ -123,9 +123,10 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     setStage('transcribing');
     try {
       const blob = await stopRecording();
-      if (!blob || isRecordingTooSmall(blob.size)) {
-        // 2100-byte iPhone uploads were a stuck WebKit session, not a short tap.
-        setRecError(t('flowA.errors.recordingFailed'));
+      const verdict = recordingVerdict({ byteLength: blob?.size ?? 0, heldMs: elapsed * 1000 });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor());
+      if (failureKey) {
+        setRecError(t(failureKey));
         setStage('idle');
         return;
       }

@@ -343,7 +343,9 @@ test('a zero mvhd duration is unknown, and mehd or trun supplies the real length
 });
 
 test('the app version header is logged and the preflight allows it', async () => {
-  assert.equal(normalizeAppVersion('1.0.19 (16)\n'), '1.0.19 (16)');
+  assert.equal(normalizeAppVersion('1.0.19 (16)'), '1.0.19 (16)');
+  assert.equal(normalizeAppVersion('1.0.19 (16)\n'), '');
+  assert.equal(normalizeAppVersion('a b uid=evil'), '');
   assert.equal(normalizeAppVersion(''), '');
   const logs = [];
   await transcribeWithFallback({
