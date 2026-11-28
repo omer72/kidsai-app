@@ -79,7 +79,7 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
                     let recorder = try AVAudioRecorder(url: url, settings: self.settings)
                     recorder.delegate = self
                     recorder.prepareToRecord()
-                    guard recorder.record(for: self.maxRecordingSeconds) else {
+                    guard recorder.record(forDuration: self.maxRecordingSeconds) else {
                         self.recording = false
                         self.deactivateSession()
                         call.reject("Recording failed", "FAILED_TO_RECORD")
@@ -152,7 +152,7 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
     public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self, !self.endingForUser else { return }
-            // record(for:) hit the 3-minute cap. The file stays for stop().
+            // record(forDuration:) hit the 3-minute cap. The file stays for stop().
             if self.recorder === recorder { self.recorder = nil }
             self.recording = false
             self.notifyListeners("recordingEnded", data: ["reason": "maxDuration"])
