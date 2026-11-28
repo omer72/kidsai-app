@@ -42,6 +42,17 @@ function fakeRevenueCat({ entitled = false, used = null, status = 200 } = {}) {
   return { fetchImpl, calls, store };
 }
 
+
+function captureLogs(fn) {
+  const logs = [];
+  const orig = console.log;
+  console.log = (...args) => { logs.push(args.map(String).join(' ')); };
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => { console.log = orig; })
+    .then((result) => ({ result, logs }));
+}
+
 beforeEach(() => resetEntitlementCache());
 
 test('freeLimit defaults to 3 and accepts 0', () => {
@@ -148,4 +159,58 @@ test('requireEntitlement still returns only the denial', async () => {
   const rc = fakeRevenueCat({ used: 3 });
   const denied = await requireEntitlement(request('u1'), CORS, { env: ENFORCED, fetchImpl: rc.fetchImpl });
   assert.equal(denied.status, 403);
+});
+
+test('AUTH_ENFORCE with surrounding whitespace still enforces', async () => {
+  const rc = fakeRevenueCat({ used: 3 });
+  const { denied } = await checkAccess(request('u1'), CORS, {
+    env: { RC_SECRET_KEY: 'sk_test', AUTH_ENFORCE: ' true ' },
+    fetchImpl: rc.fetchImpl,
+  });
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).code, 'free_limit');
+});
+
+test('the allow path logs entitled or used/limit, never the user id', async () => {
+  const uid = '$RCAnonymousID:e5bfa1be4c6441ab9934e30b05d5b7a7';
+  const secret = 'sk_test_secret_value';
+
+  const entitled = fakeRevenueCat({ entitled: true });
+  const a = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { RC_SECRET_KEY: secret, AUTH_ENFORCE: 'true' }, fetchImpl: entitled.fetchImpl,
+  }));
+  assert.equal(a.result.denied, null);
+  assert.equal(a.logs.length, 1);
+  assert.equal(a.logs[0], '[auth] allow: entitled enforce=true');
+
+  resetEntitlementCache();
+  const within = fakeRevenueCat({ used: 1 });
+  const b = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { RC_SECRET_KEY: secret, AUTH_ENFORCE: 'true' }, fetchImpl: within.fetchImpl,
+  }));
+  assert.equal(b.result.denied, null);
+  assert.equal(b.logs[0], '[auth] allow: used=1/3 enforce=true');
+
+  resetEntitlementCache();
+  const logOnly = fakeRevenueCat({ used: 1 });
+  const c = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { RC_SECRET_KEY: secret }, fetchImpl: logOnly.fetchImpl,
+  }));
+  assert.equal(c.result.denied, null);
+  assert.equal(c.logs[0], '[auth] allow: used=1/3 enforce=false');
+
+  const noKey = await captureLogs(() => checkAccess(request(uid), CORS, { env: {} }));
+  assert.equal(noKey.result.denied, null);
+  assert.equal(noKey.logs[0], '[auth] allow: fail-open, RC_SECRET_KEY not set');
+
+  const down = fakeRevenueCat({ status: 503 });
+  const d = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { RC_SECRET_KEY: secret, AUTH_ENFORCE: 'true' }, fetchImpl: down.fetchImpl,
+  }));
+  assert.equal(d.result.denied, null);
+  assert.equal(d.logs[0], '[auth] allow: fail-open, RevenueCat unreachable (RevenueCat responded 503)');
+
+  const all = [...a.logs, ...b.logs, ...c.logs, ...noKey.logs, ...d.logs].join('\n');
+  assert.equal(all.includes(uid), false);
+  assert.equal(all.includes(secret), false);
 });

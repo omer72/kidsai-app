@@ -18,6 +18,7 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ### Internal
 - Welcome screen no longer advertises a sign-in flow that doesn't exist (Guideline 2.3.1 hygiene).
+- **Auth logs.** An allowed request now logs one line: `entitled` or `used=n/limit` with `enforce=true|false`, or the fail-open reason (no secret, or RevenueCat unreachable). No user id. `AUTH_ENFORCE` is trimmed before it is read.
 
 ---
 

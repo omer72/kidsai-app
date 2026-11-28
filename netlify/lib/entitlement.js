@@ -36,7 +36,7 @@ export function freeLimit(env = process.env) {
 }
 
 function isEnforced(env = process.env) {
-  return /^(1|true)$/i.test(env.AUTH_ENFORCE || '');
+  return /^(1|true)$/i.test(String(env.AUTH_ENFORCE || '').trim());
 }
 
 function parseUsed(subscriber) {
@@ -78,7 +78,7 @@ function denial(cors, code, limit) {
 export async function checkAccess(req, cors, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const secret = env.RC_SECRET_KEY;
   if (!secret) {
-    console.log('[auth] RC_SECRET_KEY not set — skipping entitlement check');
+    console.log('[auth] allow: fail-open, RC_SECRET_KEY not set');
     return { denied: null, grant: null };
   }
   const enforce = isEnforced(env);
@@ -94,11 +94,17 @@ export async function checkAccess(req, cors, { env = process.env, fetchImpl = gl
     sub = await readSubscriber(uid, secret, fetchImpl);
   } catch (err) {
     // ponytail: fail open when RevenueCat is unreachable — availability over strictness
-    console.log(`[auth] entitlement check failed (${err?.message}) — allowing`);
+    console.log(`[auth] allow: fail-open, RevenueCat unreachable (${err?.message || 'unknown error'})`);
     return { denied: null, grant: null };
   }
   const grant = { uid, entitled: sub.entitled, used: sub.used, limit, enforce };
-  if (sub.entitled || sub.used < limit) return { denied: null, grant };
+  if (sub.entitled || sub.used < limit) {
+    const detail = sub.entitled
+      ? `entitled enforce=${enforce}`
+      : `used=${sub.used}/${limit} enforce=${enforce}`;
+    console.log(`[auth] allow: ${detail}`);
+    return { denied: null, grant };
+  }
   return { denied: deny(`free allowance used (${sub.used}/${limit}): ${uid}`, 'free_limit'), grant };
 }
 
