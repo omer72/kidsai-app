@@ -44,6 +44,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   const [recError, setRecError] = useState('');
   const [thinNudgeOpen, setThinNudgeOpen] = useState(false);
   const timerRef = useRef(null);
+  // True from press until release/cancel. Stop can arrive before getUserMedia
+  // resolves; without this the recorder would start and never stop.
+  const holdingRef = useRef(false);
 
   useEffect(() => {
     if (stage === 'recording') {
@@ -73,28 +76,43 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   const handleMicStart = async () => {
+    if (holdingRef.current || stage === 'recording' || stage === 'transcribing') return;
+    holdingRef.current = true;
     setRecError('');
     // Free answers used up: the paywall opens instead of recording a story
     // the server would turn away.
-    if (ensureAccess && !ensureAccess()) return;
+    if (ensureAccess && !ensureAccess()) { holdingRef.current = false; return; }
     // Consent gates recording itself — voice is transcribed by OpenAI, so it
     // must never start without the user's OK.
     if (ensureConsent && !(await ensureConsent())) {
+      holdingRef.current = false;
       setRecError(t('flowA.errors.consentNeeded'));
       return;
     }
+    if (!holdingRef.current) return;
     try {
       await startRecording();
+      if (!holdingRef.current) { cancelRecording(); return; }
       setStage('recording');
     } catch (err) {
+      holdingRef.current = false;
       console.error('mic start failed:', err);
       setRecError(err.name === 'NotAllowedError' ? t('flowA.errors.micPermission') : t('flowA.errors.micFailed'));
       setStage('idle');
     }
   };
 
+  const handleMicCancel = () => {
+    // A cancelled touch is an aborted gesture, not a finished story. Drop the
+    // audio. A release (pointerup) still goes through handleMicStop and sends.
+    holdingRef.current = false;
+    cancelRecording();
+    if (stage === 'recording') setStage('idle');
+  };
+
   const handleMicStop = async () => {
-    if (stage !== 'recording') { setStage('idle'); return; }
+    holdingRef.current = false;
+    if (stage !== 'recording') return;
     if (elapsed < 0.4) {
       cancelRecording();
       setRecError(t('flowA.errors.tooShort')); // a tap, not a hold: say so instead of doing nothing
@@ -322,6 +340,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             recording={stage === 'recording'}
             onStart={handleMicStart}
             onStop={handleMicStop}
+            onCancel={handleMicCancel}
             size={micSize}
             disabled={noKid || stage === 'transcribing'}
           />

@@ -1,10 +1,7 @@
-// iOS (Safari/WKWebView) records audio/mp4. Recorded as one blob (start() with
-// no timeslice), OpenAI decodes it badly: a known Whisper issue (transcript cut
-// to a few words), and since gpt-transcribe every iPhone recording came back
-// empty. Asking for a chunk every second (the documented community fix) makes
-// WebKit emit regular fragments that decode in full.
-export const RECORDER_TIMESLICE_MS = 1000;
-
+// One complete blob. iOS WKWebView records audio/mp4, and start(timeslice)
+// emits fragmented MP4 pieces that `new Blob(chunks)` does not reassemble.
+// TestFlight 1.0.19 (that timeslice) uploaded 2–4KB files. start() with no
+// argument is the recorder that worked: one container, dataavailable on stop.
 let mediaRecorder = null;
 let chunks = [];
 let stream = null;
@@ -24,7 +21,7 @@ export async function startRecording() {
   mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
   chunks = [];
   mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-  mediaRecorder.start(RECORDER_TIMESLICE_MS);
+  mediaRecorder.start();
 }
 
 export function stopRecording() {

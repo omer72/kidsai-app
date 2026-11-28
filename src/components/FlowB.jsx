@@ -20,6 +20,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   const [recError, setRecError] = useState('');
   const [thinNudgeOpen, setThinNudgeOpen] = useState(false);
   const timerRef = useRef(null);
+  const holdingRef = useRef(false);
 
   useEffect(() => {
     if (recording) {
@@ -39,27 +40,41 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   useHardwareBack(() => (recording || transcribing), 60); // don't interrupt capture
 
   const handleMicStart = async () => {
+    if (holdingRef.current || recording || transcribing) return;
+    holdingRef.current = true;
     setRecError('');
     // Free answers used up: the paywall opens instead of recording a story
     // the server would turn away.
-    if (ensureAccess && !ensureAccess()) return;
+    if (ensureAccess && !ensureAccess()) { holdingRef.current = false; return; }
     // Consent gates recording itself — voice is transcribed by OpenAI, so it
     // must never start without the user's OK.
     if (ensureConsent && !(await ensureConsent())) {
+      holdingRef.current = false;
       setRecError(t('flowA.errors.consentNeeded'));
       return;
     }
+    if (!holdingRef.current) return;
     try {
       await startRecording();
+      if (!holdingRef.current) { cancelRecording(); return; }
       setRecording(true);
       setElapsed(0);
     } catch (err) {
+      holdingRef.current = false;
       console.error('mic start failed:', err);
       setRecError(err.name === 'NotAllowedError' ? 'Microphone permission denied.' : 'Could not access microphone.');
     }
   };
 
+  const handleMicCancel = () => {
+    holdingRef.current = false;
+    if (transcribing) return;
+    cancelRecording();
+    setRecording(false);
+  };
+
   const handleMicStop = async () => {
+    holdingRef.current = false;
     if (!recording) return;
     setRecording(false);
     if (elapsed < 0.4) { cancelRecording(); return; }
@@ -116,6 +131,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
             recording={recording}
             onStart={handleMicStart}
             onStop={handleMicStop}
+            onCancel={handleMicCancel}
             size={76}
             disabled={kids.length === 0 || transcribing}
           />
