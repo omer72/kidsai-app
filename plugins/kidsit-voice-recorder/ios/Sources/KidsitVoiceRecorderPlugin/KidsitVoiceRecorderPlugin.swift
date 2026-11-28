@@ -2,6 +2,19 @@ import Foundation
 import Capacitor
 import AVFoundation
 
+/// Duration of a finalized m4a. currentTime is 0 after an interruption
+/// pauses the recorder, so the file is the clock.
+private func durationMsOfFile(_ url: URL) -> Int {
+    if let player = try? AVAudioPlayer(contentsOf: url), player.duration.isFinite, player.duration > 0 {
+        return Int((player.duration * 1000).rounded())
+    }
+    let seconds = CMTimeGetSeconds(AVURLAsset(url: url).duration)
+    if seconds.isFinite, seconds > 0 {
+        return Int((seconds * 1000).rounded())
+    }
+    return 0
+}
+
 /// AAC in an MPEG-4 file (.m4a). WKWebView's MediaRecorder can get stuck and
 /// emit a few KB with a zero movie duration until the phone is restarted.
 /// AVAudioRecorder writes one complete file instead.
@@ -29,7 +42,6 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
 
     private var recorder: AVAudioRecorder?
     private var fileURL: URL?
-    private var durationMs = 0
     private var recording = false
     private var endingForUser = false
     private var observers: [NSObjectProtocol] = []
@@ -39,6 +51,9 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
             call.reject("Already recording", "ALREADY_RECORDING")
             return
         }
+        // A phone call or the 3-minute cap may have left a finished file.
+        // The next start owns the mic; the old take is not returned twice.
+        discardFile()
         recording = true
         endingForUser = false
         requestPermission { [weak self] granted in
@@ -72,7 +87,6 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
                     }
                     self.recorder = recorder
                     self.fileURL = url
-                    self.durationMs = 0
                     self.watchSession()
                     call.resolve()
                 } catch {
@@ -95,10 +109,12 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
             self.deactivateSession()
             self.recording = false
             let url = self.fileURL
-            let ms = self.durationMs
             self.fileURL = nil
             DispatchQueue.global(qos: .userInitiated).async {
                 let data = url.flatMap { try? Data(contentsOf: $0) } ?? Data()
+                // currentTime is 0 after an interruption pauses the recorder.
+                // The finalized file is the clock.
+                let ms = url.map { durationMsOfFile($0) } ?? 0
                 if let url {
                     try? FileManager.default.removeItem(at: url)
                 }
@@ -135,11 +151,25 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
 
     public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self, !self.endingForUser, self.recording else { return }
-            let ms = Int((recorder.currentTime * 1000).rounded())
-            self.durationMs = ms > 0 ? ms : Int(self.maxRecordingSeconds * 1000)
-            self.recorder = nil
+            guard let self = self, !self.endingForUser else { return }
+            // record(for:) hit the 3-minute cap. The file stays for stop().
+            if self.recorder === recorder { self.recorder = nil }
+            self.recording = false
             self.notifyListeners("recordingEnded", data: ["reason": "maxDuration"])
+        }
+    }
+
+    public func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.endingForUser = true
+            recorder.stop()
+            if self.recorder === recorder { self.recorder = nil }
+            self.recording = false
+            self.notifyListeners("recordingEnded", data: [
+                "reason": "error",
+                "code": "FAILED_TO_RECORD",
+            ])
         }
     }
 
@@ -174,15 +204,17 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    /// Read the clock before stop. currentTime is 0 afterwards.
+    /// Always stop. An interruption pauses the recorder, so isRecording is
+    /// false and a gated stop() would leave the m4a unfinished.
+    private func stopRecorderAlways() {
+        guard let recorder = recorder else { return }
+        recorder.stop()
+        self.recorder = nil
+    }
+
     private func finishRecorder() {
         endingForUser = true
-        guard let recorder = recorder else { return }
-        if recorder.isRecording {
-            durationMs = Int((recorder.currentTime * 1000).rounded())
-            recorder.stop()
-        }
-        self.recorder = nil
+        stopRecorderAlways()
     }
 
     private func discardFile() {
@@ -254,8 +286,13 @@ public class KidsitVoiceRecorderPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioReco
     }
 
     private func endFromSystem(_ reason: String) {
-        guard recording else { return }
-        finishRecorder()
+        guard recording || recorder != nil else { return }
+        // stop() even when the interruption already paused the recorder.
+        endingForUser = true
+        stopRecorderAlways()
+        // The take stays in fileURL until stop() reads it once. A new
+        // startRecording is allowed and discards whatever is still here.
+        recording = false
         notifyListeners("recordingEnded", data: ["reason": reason])
     }
 }

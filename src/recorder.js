@@ -21,9 +21,18 @@ let native = false;
 let maxTimer = null;
 let onEnded = null;
 let endedListener = null;
+let pendingEndReason = null;
 
 export function setRecordingEndedHandler(fn) {
   onEnded = typeof fn === 'function' ? fn : null;
+}
+
+// Set when the plugin or the 3-minute timer ends the take. The next stop
+// consumes it so a phone call is not treated as a stuck microphone.
+export function consumeRecordingEndReason() {
+  const reason = pendingEndReason;
+  pendingEndReason = null;
+  return reason;
 }
 
 function useNative() {
@@ -54,19 +63,24 @@ function clearMaxTimer() {
   maxTimer = null;
 }
 
+function noteEnded(reason) {
+  clearMaxTimer();
+  pendingEndReason = reason || 'ended';
+  onEnded?.(pendingEndReason);
+}
+
 function armMaxTimer() {
   clearMaxTimer();
   maxTimer = setTimeout(() => {
     maxTimer = null;
-    onEnded?.();
+    noteEnded('maxDuration');
   }, MAX_RECORDING_MS);
 }
 
 function ensureEndedListener() {
   if (endedListener) return;
-  endedListener = KidsitVoiceRecorder.addListener('recordingEnded', () => {
-    clearMaxTimer();
-    onEnded?.();
+  endedListener = KidsitVoiceRecorder.addListener('recordingEnded', (event) => {
+    noteEnded(event?.reason || 'ended');
   }).catch(() => { endedListener = null; });
 }
 
@@ -87,6 +101,7 @@ async function startWebRecording() {
 }
 
 export async function startRecording() {
+  pendingEndReason = null;
   if (useNative()) {
     try {
       ensureEndedListener();

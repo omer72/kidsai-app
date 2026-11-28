@@ -47,8 +47,10 @@ export function recordingVerdict({ byteLength, heldMs, durationMs } = {}) {
 
 // The restart-phone copy is only honest on a native iPhone, where a stuck
 // WebKit audio session is a thing. Web and Android silence should say we
-// couldn't hear them.
-export function recordingFailureKey(verdict, nativeIos) {
+// couldn't hear them. A phone call, unplugged headphones, or a media-services
+// reset is not that stuck session: a short clip just asks them to try again.
+export function recordingFailureKey(verdict, nativeIos, { systemEnded = false } = {}) {
+  if (verdict === 'broken' && systemEnded) return 'flowA.errors.tooShort';
   if (verdict === 'broken') {
     return nativeIos ? 'flowA.errors.recordingFailed' : 'flowA.errors.couldNotHear';
   }
