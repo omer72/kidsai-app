@@ -6,6 +6,7 @@ import { Avatar, Card, Chip, ConfirmDialog, Label, LiveWaveform, MicButton, Prim
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
 import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { isRecordingTooSmall } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { useHardwareBack } from '../backbutton';
 
@@ -81,10 +82,9 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
     setTranscribing(true);
     try {
       const blob = await stopRecording();
-      if (!blob || blob.size < 1000) {
-        const e = new Error(t('flowA.errors.tooShort'));
-        e.friendly = true;
-        throw e;
+      if (!blob || isRecordingTooSmall(blob.size)) {
+        setRecError(t('flowA.errors.recordingFailed'));
+        return;
       }
       if (!hasApiKey()) {
         setHasRecording(true);

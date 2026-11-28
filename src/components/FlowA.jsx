@@ -6,6 +6,7 @@ import { Avatar, Card, Chip, ConfirmDialog, GhostButton, LiveWaveform, MicButton
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
 import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { isRecordingTooSmall } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { kidAgeYears } from '../storage';
 import { useHardwareBack } from '../backbutton';
@@ -122,12 +123,11 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     setStage('transcribing');
     try {
       const blob = await stopRecording();
-      if (!blob || blob.size < 1000) {
-        // A container with no real audio (permission races, instant release)
-        // is a few hundred bytes — catch it before the server rejects it.
-        const e = new Error(t('flowA.errors.tooShort'));
-        e.friendly = true;
-        throw e;
+      if (!blob || isRecordingTooSmall(blob.size)) {
+        // 2100-byte iPhone uploads were a stuck WebKit session, not a short tap.
+        setRecError(t('flowA.errors.recordingFailed'));
+        setStage('idle');
+        return;
       }
       if (!hasApiKey()) {
         setStory('(demo) imagine a story you would have spoken.');

@@ -2,6 +2,7 @@ import i18n from './i18n';
 import { getAppUserId } from './billing';
 import { buildGuidanceRequest } from './guidanceRequest';
 import { audioFileName } from './audioFile';
+import { currentAppVersion } from './appVersion';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').trim().replace(/\/$/, '');
 
@@ -62,8 +63,11 @@ export async function transcribeAudio(blob) {
   const form = new FormData();
   form.append('file', file);
   form.append('language', (i18n.language || 'en').split('-')[0]);
+  const headers = await authHeaders();
+  const appVersion = await currentAppVersion();
+  if (appVersion) headers['X-App-Version'] = appVersion;
   const r = await fetch(`${API_BASE}/api/transcribe`, {
-    method: 'POST', headers: await authHeaders(), body: form,
+    method: 'POST', headers, body: form,
   });
   if (r.status === 403) throw await accessErrorFrom(r);
   if (!r.ok) {

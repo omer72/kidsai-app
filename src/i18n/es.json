@@ -172,6 +172,7 @@
       "transcriptionFailed": "La transcripción falló. Escríbelo.",
       "emptyRecording": "Grabación vacía",
       "tooShort": "Casi no captamos audio: mantén pulsado el micrófono mientras hablas y suéltalo al terminar.",
+      "recordingFailed": "Esa grabación no llegó. Inténtalo de nuevo. Si sigue pasando, reinicia el teléfono y prueba otra vez.",
       "consentNeeded": "La voz y la guía con IA necesitan primero tu permiso. Puedes activarlo cuando quieras en Ajustes."
     },
     "context": {
