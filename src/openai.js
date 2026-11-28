@@ -1,6 +1,7 @@
 import i18n from './i18n';
 import { getAppUserId } from './billing';
 import { buildGuidanceRequest } from './guidanceRequest';
+import { audioFileName } from './audioFile';
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').trim().replace(/\/$/, '');
 
@@ -56,8 +57,8 @@ export async function getGuidance({ story, ctx, kid, history }) {
 
 export async function transcribeAudio(blob) {
   if (!API_BASE) throw new Error('VITE_API_BASE not configured');
-  const ext = (blob.type.split('/')[1] || 'webm').split(';')[0];
-  const file = new File([blob], `recording.${ext}`, { type: blob.type });
+  const type = (blob.type || 'audio/webm').split(';')[0].trim();
+  const file = new File([blob], audioFileName(type), { type });
   const form = new FormData();
   form.append('file', file);
   form.append('language', (i18n.language || 'en').split('-')[0]);

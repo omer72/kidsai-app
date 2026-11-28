@@ -11,6 +11,10 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 ### Added
 - **"Restore" link on the Welcome screen** for returning subscribers who reinstalled. Replaces the old non-functional "Sign in" text. Tapping calls RevenueCat's `restorePurchases()`; if an active subscription is found, the app skips Onboarding + Paywall and drops straight into the home tab. Standard App Review pattern.
 
+### Fixed
+- **Voice on iPhone came back empty** ("We couldn't hear anything") on 1.0.18. The recorder now asks for a chunk every second (`MediaRecorder.start(1000)`), which iOS needs for an audio/mp4 file OpenAI can decode. The upload name always matches the real container. Needs a new native build.
+- **Server safety net (web deploy only):** when `gpt-transcribe` returns an empty transcript, `/api/transcribe` retries once with `whisper-1`, so builds already installed recover without an update. `OPENAI_TRANSCRIBE_FALLBACK_MODEL=off` disables it. Each call logs model, file type, size and transcript length (never the text).
+
 ### Internal
 - Welcome screen no longer advertises a sign-in flow that doesn't exist (Guideline 2.3.1 hygiene).
 

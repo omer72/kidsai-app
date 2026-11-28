@@ -30,7 +30,7 @@ The function (`netlify/functions/guidance.js`) checks the RevenueCat id against 
 
 ### Transcription — `POST {VITE_API_BASE}/api/transcribe`
 
-The recording, the UI language, and the same `X-RC-User` header. The function forwards the file to OpenAI `gpt-transcribe` and returns text. It does not store the file in this repo.
+The recording, the UI language, and the same `X-RC-User` header. The function forwards the file to OpenAI `gpt-transcribe` and returns text. If that returns an empty transcript, it sends the same file once to OpenAI `whisper-1` (`OPENAI_TRANSCRIBE_FALLBACK_MODEL`, `off` disables). It logs the file type, size and transcript length, never the transcript. It does not store the file in this repo.
 
 ### Anonymous insights — `POST https://kidsit.ai/api/insights`
 
