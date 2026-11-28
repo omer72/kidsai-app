@@ -190,7 +190,7 @@ Reviewer notes:
 
 2. The microphone button on the Home tab is press-and-hold. Hold
    it for at least one second to record. Audio is sent to a server
-   for transcription (OpenAI gpt-transcribe), then text + context is sent
+   for transcription (OpenAI gpt-transcribe, or whisper-1 as a backup), then text + context is sent
    for guidance (OpenAI gpt-6-luna). All API keys are server-side;
    the IPA contains no third-party credentials.
 
