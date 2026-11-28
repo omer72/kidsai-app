@@ -20,6 +20,10 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 - Welcome screen no longer advertises a sign-in flow that doesn't exist (Guideline 2.3.1 hygiene).
 - **Auth logs.** An allowed request now logs one line: `entitled` or `used=n/limit` with `enforce=true|false`, or the fail-open reason (no secret, or RevenueCat unreachable). No user id. `AUTH_ENFORCE` is trimmed before it is read.
 - **Auth fail-closed if the RevenueCat secret is missing.** When `AUTH_ENFORCE` is on and `RC_SECRET_KEY` is not set at runtime, `/api/guidance` and `/api/transcribe` return 403 (`not_entitled`, same body the app already handles). The log is `[auth] deny: RC_SECRET_KEY not set enforce=true`. If RevenueCat itself is unreachable, the request is still allowed. Log-only when enforcement is off.
+- **Whisper-1 silence phrases are dropped.** If the fallback transcript is a known silence hallucination (exact match, after normalizing case, punctuation and whitespace; never a substring), `/api/transcribe` returns empty text and logs `filtered=silence-hallucination` (never the phrase). The primary model's text is not filtered.
+- **A failed whisper-1 fallback no longer becomes a 500.** The request returns the original empty primary result (`{ "text": "" }`) and logs that the fallback failed.
+- **RevenueCat lookups time out after 4 seconds.** A hang or abort fails open with `[auth] allow: fail-open, RevenueCat unreachable (timeout)`. The missing-key fail-closed path is unchanged.
+- **The free-limit deny and log-only lines no longer include the user id.**
 
 ---
 

@@ -18,6 +18,7 @@ const RC_BASE = 'https://api.revenuecat.com/v1/subscribers';
 export const FREE_ATTRIBUTE = 'free_moments_used';
 export const DEFAULT_FREE_MOMENTS = 3;
 export const FREE_REMAINING_HEADER = 'X-Free-Remaining';
+export const REVENUECAT_TIMEOUT_MS = 4000;
 
 // ponytail: in-memory caches, empty on cold start. `entitledUntil` only saves
 // RevenueCat calls. `usedFloor` covers the gap between writing the attribute
@@ -46,12 +47,38 @@ function parseUsed(subscriber) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-async function readSubscriber(uid, secret, fetchImpl) {
+
+async function fetchRevenueCat(fetchImpl, url, init, timeoutMs = REVENUECAT_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : REVENUECAT_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), ms);
+  const pending = Promise.resolve(fetchImpl(url, { ...init, signal: controller.signal }));
+  pending.catch(() => {});
+  try {
+    return await Promise.race([
+      pending,
+      new Promise((_, reject) => {
+        controller.signal.addEventListener('abort', () => {
+          reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' }));
+        });
+      }),
+    ]);
+  } catch (err) {
+    if (err?.name === 'AbortError' || err?.name === 'TimeoutError' || err?.message === 'timeout') {
+      throw new Error('timeout');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readSubscriber(uid, secret, fetchImpl, timeoutMs = REVENUECAT_TIMEOUT_MS) {
   const until = entitledUntil.get(uid);
   if (until && Date.now() < until) return { entitled: true, used: 0 };
-  const r = await fetchImpl(`${RC_BASE}/${encodeURIComponent(uid)}`, {
+  const r = await fetchRevenueCat(fetchImpl, `${RC_BASE}/${encodeURIComponent(uid)}`, {
     headers: { Authorization: `Bearer ${secret}` },
-  });
+  }, timeoutMs);
   if (!r.ok) throw new Error(`RevenueCat responded ${r.status}`);
   const { subscriber } = await r.json();
   const ent = subscriber?.entitlements?.[ENTITLEMENT_ID];
@@ -77,7 +104,7 @@ function denial(cors, code, limit) {
 //   grant  — null when nothing is known about the caller (no secret, no id,
 //            RevenueCat unreachable); otherwise { uid, entitled, used, limit,
 //            enforce }. Pass it to recordFreeUse() after a successful answer.
-export async function checkAccess(req, cors, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export async function checkAccess(req, cors, { env = process.env, fetchImpl = globalThis.fetch, timeoutMs = REVENUECAT_TIMEOUT_MS } = {}) {
   const enforce = isEnforced(env);
   const limit = freeLimit(env);
   const secret = env.RC_SECRET_KEY;
@@ -97,7 +124,7 @@ export async function checkAccess(req, cors, { env = process.env, fetchImpl = gl
   if (!uid) return { denied: deny('missing X-RC-User header', 'not_entitled'), grant: null };
   let sub;
   try {
-    sub = await readSubscriber(uid, secret, fetchImpl);
+    sub = await readSubscriber(uid, secret, fetchImpl, timeoutMs);
   } catch (err) {
     // ponytail: fail open when RevenueCat is unreachable — availability over strictness
     console.log(`[auth] allow: fail-open, RevenueCat unreachable (${err?.message || 'unknown error'})`);
@@ -111,7 +138,7 @@ export async function checkAccess(req, cors, { env = process.env, fetchImpl = gl
     console.log(`[auth] allow: ${detail}`);
     return { denied: null, grant };
   }
-  return { denied: deny(`free allowance used (${sub.used}/${limit}): ${uid}`, 'free_limit'), grant };
+  return { denied: deny(`free allowance used (${sub.used}/${limit})`, 'free_limit'), grant };
 }
 
 // Free answers left for this caller, or null when it should not be shown
@@ -124,20 +151,20 @@ export function freeRemaining(grant) {
 // Counts one free answer. Call only after the answer was produced. Returns the
 // grant with the new count. A failed write is logged and swallowed: the parent
 // already has the answer, and the in-memory floor still holds for this instance.
-export async function recordFreeUse(grant, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export async function recordFreeUse(grant, { env = process.env, fetchImpl = globalThis.fetch, timeoutMs = REVENUECAT_TIMEOUT_MS } = {}) {
   if (!grant || grant.entitled) return grant;
   const secret = env.RC_SECRET_KEY;
   if (!secret) return grant;
   const used = grant.used + 1;
   usedFloor.set(grant.uid, used);
   try {
-    const r = await fetchImpl(`${RC_BASE}/${encodeURIComponent(grant.uid)}/attributes`, {
+    const r = await fetchRevenueCat(fetchImpl, `${RC_BASE}/${encodeURIComponent(grant.uid)}/attributes`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         attributes: { [FREE_ATTRIBUTE]: { value: String(used), updated_at_ms: Date.now() } },
       }),
-    });
+    }, timeoutMs);
     if (!r.ok) console.log(`[auth] free-use write failed: RevenueCat responded ${r.status}`);
   } catch (err) {
     console.log(`[auth] free-use write failed: ${err?.message}`);

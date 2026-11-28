@@ -9,6 +9,7 @@ import {
   recordFreeUse,
   requireEntitlement,
   resetEntitlementCache,
+  REVENUECAT_TIMEOUT_MS,
 } from '../netlify/lib/entitlement.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*' };
@@ -249,4 +250,49 @@ test('the allow path logs entitled or used/limit, never the user id', async () =
   const all = [...a.logs, ...b.logs, ...c.logs, ...noKey.logs, ...d.logs].join('\n');
   assert.equal(all.includes(uid), false);
   assert.equal(all.includes(secret), false);
+});
+
+test('a hanging RevenueCat fetch times out and fails open', async () => {
+  assert.equal(REVENUECAT_TIMEOUT_MS, 4000);
+  const started = Date.now();
+  const { result, logs } = await captureLogs(() => checkAccess(request('u1'), CORS, {
+    env: ENFORCED,
+    timeoutMs: 30,
+    fetchImpl: () => new Promise(() => {}),
+  }));
+  const elapsed = Date.now() - started;
+  assert.equal(result.denied, null);
+  assert.equal(result.grant, null);
+  assert.equal(logs[0], '[auth] allow: fail-open, RevenueCat unreachable (timeout)');
+  assert.equal(logs[0].includes('u1'), false);
+  assert.ok(elapsed < 1000, `timed out in ${elapsed}ms, not hung`);
+});
+
+test('the free-limit deny and log-only lines do not include the user id', async () => {
+  const uid = '$RCAnonymousID:e5bfa1be4c6441ab9934e30b05d5b7a7';
+  const rc = fakeRevenueCat({ used: 3 });
+  const denied = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: ENFORCED, fetchImpl: rc.fetchImpl,
+  }));
+  assert.equal(denied.result.denied.status, 403);
+  assert.equal(denied.logs[0], '[auth] DENY: free allowance used (3/3)');
+  assert.equal(denied.logs[0].includes(uid), false);
+
+  resetEntitlementCache();
+  const logOnly = await captureLogs(() => checkAccess(request(uid), CORS, {
+    env: { RC_SECRET_KEY: 'sk_test' }, fetchImpl: fakeRevenueCat({ used: 3 }).fetchImpl,
+  }));
+  assert.equal(logOnly.result.denied, null);
+  assert.equal(logOnly.logs[0], '[auth] log-only: free allowance used (3/3)');
+  assert.equal(logOnly.logs[0].includes(uid), false);
+});
+
+test('no [auth] log in the entitlement module interpolates the user id', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../netlify/lib/entitlement.js', import.meta.url), 'utf8');
+  const logLines = src.split('\n').filter((line) => /console\.log\(/.test(line) && /\[auth\]/.test(line));
+  assert.ok(logLines.length >= 4, `expected auth logs, got ${logLines.length}`);
+  for (const line of logLines) {
+    assert.equal(/\$\{uid\}|\buid\b/.test(line), false, line);
+  }
 });

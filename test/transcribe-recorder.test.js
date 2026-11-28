@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_TRANSCRIBE_FALLBACK_MODEL,
+  WHISPER_SILENCE_HALLUCINATIONS,
   getTranscribeFallbackModel,
+  isWhisperSilenceHallucination,
   transcribeWithFallback,
 } from '../netlify/functions/transcribe.js';
 import { audioFileName } from '../src/audioFile.js';
@@ -109,4 +111,76 @@ test('recorder starts with a 1s timeslice and keeps every non-empty chunk, inclu
   assert.equal(blob.size, 1200);
   assert.equal(blob.type, 'audio/mp4');
   assert.equal(stopped.length, 1, 'mic tracks stop only after the recorder has stopped');
+});
+
+test('known whisper-1 silence phrases match only as a whole transcript', () => {
+  const hits = [
+    'Thank you for watching',
+    '  THANKS FOR WATCHING!!!  ',
+    'Thank you.',
+    'Thank you',
+    'Thanks.',
+    'תודה רבה',
+    'תודה שצפיתם.',
+    'Gracias por ver el vídeo',
+    'Subtítulos realizados por la comunidad de Amara.org',
+  ];
+  for (const phrase of hits) {
+    assert.equal(isWhisperSilenceHallucination(phrase), true, phrase);
+  }
+  const misses = [
+    'Thank you for watching my son throw his shoes',
+    'She said thank you.',
+    'היא אמרה תודה רבה',
+    'Gracias por ver el video que te mandé',
+    '',
+    '   ',
+  ];
+  for (const phrase of misses) {
+    assert.equal(isWhisperSilenceHallucination(phrase), false, phrase);
+  }
+  assert.ok(WHISPER_SILENCE_HALLUCINATIONS.includes('Thank you for watching'));
+  assert.ok(WHISPER_SILENCE_HALLUCINATIONS.includes('תודה רבה'));
+});
+
+test('a silence hallucination from the fallback is dropped, not the primary', async () => {
+  const logs = [];
+  const fallbackHallucination = mockClient(['', 'Thank you for watching']);
+  const dropped = await transcribeWithFallback({
+    client: fallbackHallucination, file, language: 'en', env: {}, log: (l) => logs.push(l),
+  });
+  assert.equal(dropped.text, '');
+  assert.equal(dropped.model, 'whisper-1');
+  assert.equal(fallbackHallucination.seen.length, 2);
+  assert.equal(logs.some((l) => l.includes('filtered=silence-hallucination')), true);
+  assert.equal(logs.join('\n').includes('Thank you'), false);
+
+  const primaryKept = await transcribeWithFallback({
+    client: mockClient(['Thank you.']), file, language: 'en', env: {}, log: () => {},
+  });
+  assert.equal(primaryKept.text, 'Thank you.');
+  assert.equal(primaryKept.model, 'gpt-transcribe');
+});
+
+test('a failed whisper-1 fallback returns the empty primary instead of throwing', async () => {
+  const seen = [];
+  const client = {
+    seen,
+    audio: {
+      transcriptions: {
+        create: async (params) => {
+          seen.push(params);
+          if (params.model === 'whisper-1') throw new Error('429 rate limit');
+          return { text: '' };
+        },
+      },
+    },
+  };
+  const logs = [];
+  const r = await transcribeWithFallback({ client, file, language: 'en', env: {}, log: (l) => logs.push(l) });
+  assert.equal(r.text, '');
+  assert.equal(r.model, 'gpt-transcribe');
+  assert.equal(seen.length, 2);
+  assert.match(logs[0], /fallback=whisper-1 failed \(429 rate limit\) — using empty primary/);
+  assert.equal(logs.some((l) => /model=gpt-transcribe /.test(l) && l.includes('chars=0')), true);
 });
