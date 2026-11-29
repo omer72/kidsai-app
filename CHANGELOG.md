@@ -8,6 +8,12 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ## [Unreleased]
 
+---
+
+## [1.0.19] — 2026-11-29
+
+iOS **1.0.19 (15)**. Android **1.0.19 (23)**. App Store Connect closed the 1.0.18 train after approval, so the iPhone voice fix ships as 1.0.19.
+
 ### Added
 - **"Restore" link on the Welcome screen** for returning subscribers who reinstalled. Replaces the old non-functional "Sign in" text. Tapping calls RevenueCat's `restorePurchases()`; if an active subscription is found, the app skips Onboarding + Paywall and drops straight into the home tab. Standard App Review pattern.
 
