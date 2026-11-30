@@ -1,0 +1,13 @@
+{
+  "name": "kidsit-voice-recorder",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "iOS AVAudioRecorder for Kidsit. Android and web keep MediaRecorder.",
+  "main": "src/index.js",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

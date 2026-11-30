@@ -25,6 +25,13 @@ test('a tiny file is broken only after a real hold', () => {
   assert.equal(recordingVerdict({ byteLength: 3500, heldMs: 700 }), 'ok');
   assert.equal(recordingVerdict({ byteLength: 0, heldMs: 500 }), 'too-short');
   assert.equal(recordingVerdict({ byteLength: undefined, heldMs: 2000 }), 'broken');
+  // Native AAC reports duration. A 200ms file after a 2s hold is broken
+  // even when the container is larger than the web byte floor.
+  assert.equal(recordingVerdict({ byteLength: 8000, heldMs: 2000, durationMs: 200 }), 'broken');
+  assert.equal(recordingVerdict({ byteLength: 2000, heldMs: 2000, durationMs: 1500 }), 'broken');
+  // A half-second word at 128kbps is several KB and must upload.
+  assert.equal(recordingVerdict({ byteLength: 8000, heldMs: 1200, durationMs: 500 }), 'ok');
+  assert.equal(recordingVerdict({ byteLength: 8000, heldMs: 600, durationMs: 200 }), 'ok');
 });
 
 test('restart-phone copy is native iOS only; other platforms say we could not hear', () => {
@@ -33,8 +40,14 @@ test('restart-phone copy is native iOS only; other platforms say we could not he
   assert.equal(isNativeIosPlatform('android', true), false);
   assert.equal(isNativeIosPlatform('web', false), false);
   assert.equal(recordingFailureKey('broken', true), 'flowA.errors.recordingFailed');
+  assert.equal(recordingFailureKey('broken', true, { systemEnded: true }), 'flowA.errors.tooShort');
+  assert.equal(recordingFailureKey('ok', true, { systemEnded: true }), null);
+  assert.equal(recordingFailureKey('ok', true, { failedToRecord: true }), 'flowA.errors.couldNotHear');
+  assert.equal(recordingFailureKey('broken', true, { failedToRecord: true }), 'flowA.errors.couldNotHear');
   assert.equal(recordingFailureKey('broken', false), 'flowA.errors.couldNotHear');
   assert.equal(recordingFailureKey('too-short', true), 'flowA.errors.tooShort');
+  assert.match(en.flowA.errors.tooShort, /hold the mic/i);
+  assert.match(he.flowA.errors.tooShort, /החזיקו את המיקרופון/);
   assert.equal(recordingFailureKey('ok', true), null);
   assert.match(en.flowA.errors.recordingFailed, /restart your phone/i);
   assert.match(he.flowA.errors.recordingFailed, /הפעילו מחדש את הטלפון/);

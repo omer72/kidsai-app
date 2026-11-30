@@ -5,7 +5,7 @@ import { Icon } from './Icons';
 import { Avatar, Card, Chip, ConfirmDialog, GhostButton, LiveWaveform, MicButton, PrimaryButton } from './primitives';
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
-import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { cancelRecording, consumeRecordingEndReason, setRecordingEndedHandler, startRecording, stopRecording } from '../recorder';
 import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { kidAgeYears } from '../storage';
@@ -112,6 +112,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   };
 
   const handleMicStop = async () => {
+    const ended = consumeRecordingEndReason();
+    const failedToRecord = ended?.code === 'FAILED_TO_RECORD';
+    const systemEnded = ended != null && !failedToRecord;
     holdingRef.current = false;
     if (stage !== 'recording') return;
     if (elapsed < 0.4) {
@@ -123,8 +126,12 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     setStage('transcribing');
     try {
       const blob = await stopRecording();
-      const verdict = recordingVerdict({ byteLength: blob?.size ?? 0, heldMs: elapsed * 1000 });
-      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor());
+      const verdict = recordingVerdict({
+        byteLength: blob?.size ?? 0,
+        heldMs: elapsed * 1000,
+        durationMs: blob?.durationMs,
+      });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor(), { systemEnded, failedToRecord });
       if (failureKey) {
         setRecError(t(failureKey));
         setStage('idle');
@@ -152,6 +159,13 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
       setStage('recorded');
     }
   };
+
+  const stopRef = useRef(handleMicStop);
+  stopRef.current = handleMicStop;
+  useEffect(() => {
+    setRecordingEndedHandler(() => { stopRef.current?.(); });
+    return () => setRecordingEndedHandler(null);
+  }, []);
 
   if (stage === 'idle' || stage === 'recording' || stage === 'transcribing') {
     const h = new Date().getHours();

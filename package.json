@@ -25,6 +25,7 @@
     "@capacitor/splash-screen": "^8.0.1",
     "@revenuecat/purchases-capacitor": "^13.7.6",
     "i18next": "^26.2.0",
+    "kidsit-voice-recorder": "file:plugins/kidsit-voice-recorder",
     "insert-affiliate-js-sdk": "^1.3.0",
     "openai": "^4.77.0",
     "react": "^18.3.1",
