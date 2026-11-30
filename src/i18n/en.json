@@ -168,6 +168,7 @@
       "transcriptionFailed": "Transcription failed. Type instead.",
       "emptyRecording": "Empty recording",
       "tooShort": "We barely caught any audio — hold the mic while you speak, then release.",
+      "recordingFailed": "That recording didn't come through. Try again. If it keeps happening, restart your phone and try once more.",
       "consentNeeded": "Voice and AI guidance need your OK first. You can turn it on anytime in Settings."
     },
     "context": {

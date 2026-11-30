@@ -6,6 +6,7 @@ import { Avatar, Card, Chip, ConfirmDialog, GhostButton, LiveWaveform, MicButton
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
 import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { kidAgeYears } from '../storage';
 import { useHardwareBack } from '../backbutton';
@@ -44,6 +45,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   const [recError, setRecError] = useState('');
   const [thinNudgeOpen, setThinNudgeOpen] = useState(false);
   const timerRef = useRef(null);
+  // True from press until release/cancel. Stop can arrive before getUserMedia
+  // resolves; without this the recorder would start and never stop.
+  const holdingRef = useRef(false);
 
   useEffect(() => {
     if (stage === 'recording') {
@@ -73,28 +77,43 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
   const handleMicStart = async () => {
+    if (holdingRef.current || stage === 'recording' || stage === 'transcribing') return;
+    holdingRef.current = true;
     setRecError('');
     // Free answers used up: the paywall opens instead of recording a story
     // the server would turn away.
-    if (ensureAccess && !ensureAccess()) return;
+    if (ensureAccess && !ensureAccess()) { holdingRef.current = false; return; }
     // Consent gates recording itself — voice is transcribed by OpenAI, so it
     // must never start without the user's OK.
     if (ensureConsent && !(await ensureConsent())) {
+      holdingRef.current = false;
       setRecError(t('flowA.errors.consentNeeded'));
       return;
     }
+    if (!holdingRef.current) return;
     try {
       await startRecording();
+      if (!holdingRef.current) { cancelRecording(); return; }
       setStage('recording');
     } catch (err) {
+      holdingRef.current = false;
       console.error('mic start failed:', err);
       setRecError(err.name === 'NotAllowedError' ? t('flowA.errors.micPermission') : t('flowA.errors.micFailed'));
       setStage('idle');
     }
   };
 
+  const handleMicCancel = () => {
+    // A cancelled touch is an aborted gesture, not a finished story. Drop the
+    // audio. A release (pointerup) still goes through handleMicStop and sends.
+    holdingRef.current = false;
+    cancelRecording();
+    if (stage === 'recording') setStage('idle');
+  };
+
   const handleMicStop = async () => {
-    if (stage !== 'recording') { setStage('idle'); return; }
+    holdingRef.current = false;
+    if (stage !== 'recording') return;
     if (elapsed < 0.4) {
       cancelRecording();
       setRecError(t('flowA.errors.tooShort')); // a tap, not a hold: say so instead of doing nothing
@@ -104,12 +123,12 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     setStage('transcribing');
     try {
       const blob = await stopRecording();
-      if (!blob || blob.size < 1000) {
-        // A container with no real audio (permission races, instant release)
-        // is a few hundred bytes — catch it before the server rejects it.
-        const e = new Error(t('flowA.errors.tooShort'));
-        e.friendly = true;
-        throw e;
+      const verdict = recordingVerdict({ byteLength: blob?.size ?? 0, heldMs: elapsed * 1000 });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor());
+      if (failureKey) {
+        setRecError(t(failureKey));
+        setStage('idle');
+        return;
       }
       if (!hasApiKey()) {
         setStory('(demo) imagine a story you would have spoken.');
@@ -322,6 +341,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             recording={stage === 'recording'}
             onStart={handleMicStart}
             onStop={handleMicStop}
+            onCancel={handleMicCancel}
             size={micSize}
             disabled={noKid || stage === 'transcribing'}
           />

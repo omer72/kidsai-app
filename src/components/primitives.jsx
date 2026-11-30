@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
 import { INSET_BOTTOM_MIN } from '../platform';
+import { recordingGesture } from '../micGesture';
 
 export function Avatar({ kid, size = 32, ring = false }) {
   return (
@@ -130,10 +131,25 @@ export function LiveWaveform({ active, bars = 34, height = 56, color = tokens.pr
   );
 }
 
-export function MicButton({ recording, onStart, onStop, size = 164, disabled = false }) {
+export function MicButton({ recording, onStart, onStop, onCancel, size = 164, disabled = false }) {
   const rings = [0, 1, 2];
-  const handleStart = () => { if (!disabled) onStart(); };
-  const handleStop = () => { if (!disabled) onStop(); };
+  const onPointer = (e) => {
+    if (disabled) return;
+    const action = recordingGesture(e.type);
+    if (action === 'ignore') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (action === 'start') {
+      e.preventDefault();
+      // Capture so a release outside the button still ends the hold. Without
+      // this, removing mouseleave would leave the recorder running.
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointerup over the button still stops */ }
+      onStart();
+    } else if (action === 'stop') {
+      onStop();
+    } else if (action === 'cancel') {
+      onCancel?.();
+    }
+  };
   return (
     <div style={{ position: 'relative', width: size, height: size }}>
       {recording && !disabled && rings.map((i) => (
@@ -146,13 +162,14 @@ export function MicButton({ recording, onStart, onStop, size = 164, disabled = f
       ))}
       <button
         disabled={disabled}
-        onMouseDown={handleStart} onMouseUp={handleStop}
-        onTouchStart={(e) => { e.preventDefault(); handleStart(); }}
-        onTouchEnd={(e) => { e.preventDefault(); handleStop(); }}
-        onMouseLeave={() => { if (recording && !disabled) onStop(); }}
+        onPointerDown={onPointer}
+        onPointerUp={onPointer}
+        onPointerCancel={onPointer}
+        onContextMenu={(e) => e.preventDefault()}
         style={{
           width: size, height: size, borderRadius: size, border: 'none',
           cursor: disabled ? 'not-allowed' : 'pointer', padding: 0, position: 'relative',
+          touchAction: 'none', WebkitTouchCallout: 'none', userSelect: 'none',
           background: disabled
             ? tokens.surfaceAlt
             : recording

@@ -6,6 +6,7 @@ import { Avatar, Card, Chip, ConfirmDialog, Label, LiveWaveform, MicButton, Prim
 import { isStoryThin } from '../story';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../constants';
 import { startRecording, stopRecording, cancelRecording } from '../recorder';
+import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { useHardwareBack } from '../backbutton';
 
@@ -20,6 +21,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   const [recError, setRecError] = useState('');
   const [thinNudgeOpen, setThinNudgeOpen] = useState(false);
   const timerRef = useRef(null);
+  const holdingRef = useRef(false);
 
   useEffect(() => {
     if (recording) {
@@ -39,37 +41,52 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   useHardwareBack(() => (recording || transcribing), 60); // don't interrupt capture
 
   const handleMicStart = async () => {
+    if (holdingRef.current || recording || transcribing) return;
+    holdingRef.current = true;
     setRecError('');
     // Free answers used up: the paywall opens instead of recording a story
     // the server would turn away.
-    if (ensureAccess && !ensureAccess()) return;
+    if (ensureAccess && !ensureAccess()) { holdingRef.current = false; return; }
     // Consent gates recording itself — voice is transcribed by OpenAI, so it
     // must never start without the user's OK.
     if (ensureConsent && !(await ensureConsent())) {
+      holdingRef.current = false;
       setRecError(t('flowA.errors.consentNeeded'));
       return;
     }
+    if (!holdingRef.current) return;
     try {
       await startRecording();
+      if (!holdingRef.current) { cancelRecording(); return; }
       setRecording(true);
       setElapsed(0);
     } catch (err) {
+      holdingRef.current = false;
       console.error('mic start failed:', err);
       setRecError(err.name === 'NotAllowedError' ? 'Microphone permission denied.' : 'Could not access microphone.');
     }
   };
 
+  const handleMicCancel = () => {
+    holdingRef.current = false;
+    if (transcribing) return;
+    cancelRecording();
+    setRecording(false);
+  };
+
   const handleMicStop = async () => {
+    holdingRef.current = false;
     if (!recording) return;
     setRecording(false);
     if (elapsed < 0.4) { cancelRecording(); return; }
     setTranscribing(true);
     try {
       const blob = await stopRecording();
-      if (!blob || blob.size < 1000) {
-        const e = new Error(t('flowA.errors.tooShort'));
-        e.friendly = true;
-        throw e;
+      const verdict = recordingVerdict({ byteLength: blob?.size ?? 0, heldMs: elapsed * 1000 });
+      const failureKey = recordingFailureKey(verdict, nativeIosFromCapacitor());
+      if (failureKey) {
+        setRecError(t(failureKey));
+        return;
       }
       if (!hasApiKey()) {
         setHasRecording(true);
@@ -116,6 +133,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
             recording={recording}
             onStart={handleMicStart}
             onStop={handleMicStop}
+            onCancel={handleMicCancel}
             size={76}
             disabled={kids.length === 0 || transcribing}
           />
