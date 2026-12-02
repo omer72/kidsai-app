@@ -10,6 +10,15 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ---
 
+## [1.0.20] — 2026-12-02
+
+iOS **1.0.20 (19)**. Android **1.0.20 (24)**.
+
+### Internal
+- **Funnel: `review_requested` step.** Fired via `markFunnel` right when the app asks the OS for an in-app rating (`InAppReview.requestReview()`), next to the existing `moment_rated` step. This records that we asked, not that Apple/Google actually showed a dialog or that the user acted on it. No price, paywall, or review-trigger logic changed.
+
+---
+
 ## [1.0.19] — 2026-11-29
 
 iOS **1.0.19 (18)**. Android **1.0.19 (23)**. App Store Connect closed the 1.0.18 train after approval, so the iPhone voice fix ships as 1.0.19.
