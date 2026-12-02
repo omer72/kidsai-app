@@ -1,4 +1,5 @@
 import { rmsFromTimeDomain } from './waveform.js';
+import { storePlatform } from './platform.js';
 
 // iOS (Safari/WKWebView) records audio/mp4. Recorded as one blob (start() with
 // no timeslice), OpenAI decodes it badly: a known Whisper issue (transcript cut
@@ -19,6 +20,13 @@ let analyserSource = null;
 let analyserData = null;
 
 function setupLevelMeter(mediaStream) {
+  // iOS WKWebView: a second AudioContext/MediaStreamSource reading the same
+  // mic track that MediaRecorder is consuming has been observed (build 21,
+  // TestFlight) to break MediaRecorder's capture entirely on iPhone, even
+  // though it never touches audioCtx.destination. Recording is the one thing
+  // that must never break, so iOS gets no level meter at all; getLevel()
+  // reports null there and the UI falls back to its old fake animation.
+  if (storePlatform() === 'ios') return;
   try {
     const AudioContextCtor = typeof window !== 'undefined'
       ? (window.AudioContext || window.webkitAudioContext)

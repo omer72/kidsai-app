@@ -113,6 +113,36 @@ test('recorder starts with a 1s timeslice and keeps every non-empty chunk, inclu
   assert.equal(stopped.length, 1, 'mic tracks stop only after the recorder has stopped');
 });
 
+test('on iOS, no AudioContext is created and getLevel() stays null (build 21 hotfix)', async () => {
+  let audioContextsCreated = 0;
+  class FakeAudioContext {
+    constructor() { audioContextsCreated++; }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createAnalyser() { return { frequencyBinCount: 8, getByteTimeDomainData() {} }; }
+    close() {}
+  }
+  class FakeRecorder {
+    static isTypeSupported(t) { return t === 'audio/mp4'; }
+    constructor() {}
+    start() {}
+    stop() { queueMicrotask(() => this.onstop()); }
+  }
+  globalThis.MediaRecorder = FakeRecorder;
+  globalThis.window = globalThis.window || {};
+  globalThis.window.AudioContext = FakeAudioContext;
+  globalThis.window.Capacitor = { getPlatform: () => 'ios' };
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } },
+  });
+  const { startRecording, stopRecording, getLevel } = await import('../src/recorder.js');
+  await startRecording();
+  assert.equal(getLevel(), null);
+  assert.equal(audioContextsCreated, 0, 'no AudioContext should be created on iOS');
+  await stopRecording();
+  delete globalThis.window.Capacitor;
+});
+
 test('known whisper-1 silence phrases match only as a whole transcript', () => {
   const hits = [
     'Thank you for watching',
