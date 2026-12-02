@@ -235,7 +235,12 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           introPaywallShown: prev.introPaywallShown || showIntroPaywall,
         }));
       }
-      if (shouldAsk) InAppReview.requestReview().catch(() => {});
+      // "Requested" means we asked the OS; Apple/Google may still decide not
+      // to show their dialog, so this does not prove the user saw a prompt.
+      if (shouldAsk) {
+        markFunnel('review_requested');
+        InAppReview.requestReview().catch(() => {});
+      }
       if (showIntroPaywall) openPaywall('first_moment');
     }
     setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
