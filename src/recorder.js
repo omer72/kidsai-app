@@ -12,6 +12,19 @@ let mediaRecorder = null;
 let chunks = [];
 let stream = null;
 
+// iOS WKWebView: calling getUserMedia() again after the previous recording's
+// tracks were stopped has been observed (TestFlight 1.0.21) to come back
+// "live" but silent — the first recording of a session works, every one
+// after it is empty. So on iOS we keep one mic stream alive across
+// recordings instead of stopping its tracks in stopRecording(), and only
+// release it in cancelRecording() (called on unmount, i.e. leaving the
+// record screen). Android/web are unaffected and keep the old behavior.
+function streamIsUsable(s) {
+  if (!s || typeof s.getAudioTracks !== 'function') return false;
+  const tracks = s.getAudioTracks();
+  return tracks.length > 0 && tracks.every((t) => t.readyState === 'live' && !t.muted);
+}
+
 // Live input level meter (LiveWaveform), separate from the MediaRecorder
 // above: it reads the same mic stream but never touches what is recorded.
 let audioCtx = null;
@@ -84,7 +97,11 @@ export async function startRecording() {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Microphone not available on this device.');
   }
-  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (storePlatform() === 'ios' && streamIsUsable(stream)) {
+    // Reuse the kept-alive stream instead of asking WKWebView for a new one.
+  } else {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  }
   const mimeType = pickMimeType();
   mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
   chunks = [];
@@ -98,19 +115,18 @@ export function stopRecording() {
     if (!mediaRecorder) return resolve(null);
     const rec = mediaRecorder;
     const st = stream;
+    const keepStreamAlive = storePlatform() === 'ios';
     rec.onstop = () => {
       const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-      st?.getTracks().forEach((t) => t.stop());
+      if (!keepStreamAlive) { st?.getTracks().forEach((t) => t.stop()); stream = null; }
       mediaRecorder = null;
-      stream = null;
       chunks = [];
       teardownLevelMeter();
       resolve(blob);
     };
     rec.onerror = (e) => {
-      st?.getTracks().forEach((t) => t.stop());
+      if (!keepStreamAlive) { st?.getTracks().forEach((t) => t.stop()); stream = null; }
       mediaRecorder = null;
-      stream = null;
       chunks = [];
       teardownLevelMeter();
       reject(e.error || new Error('Recording error'));
@@ -121,10 +137,13 @@ export function stopRecording() {
 
 export function cancelRecording() {
   teardownLevelMeter();
-  if (!mediaRecorder) return;
-  try { mediaRecorder.stop(); } catch {}
+  if (mediaRecorder) {
+    try { mediaRecorder.stop(); } catch {}
+    mediaRecorder = null;
+  }
+  // The one point every flow screen calls on unmount: true end-of-session,
+  // so the iOS kept-alive stream (if any) is released here too.
   stream?.getTracks().forEach((t) => t.stop());
-  mediaRecorder = null;
   stream = null;
   chunks = [];
 }

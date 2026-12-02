@@ -12,9 +12,10 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ## [1.0.21] — 2026-12-02
 
-iOS **1.0.21 (22)**. Android **1.0.21 (26)**.
+iOS **1.0.21 (23)**. Android **1.0.21 (26)**.
 
 ### Fixed
+- **Second recording in a row was silent on iPhone (TestFlight build 22).** Every recording stopped all of the `getUserMedia` stream's tracks; WKWebView's second `getUserMedia()` call in the same app session then came back with a track that reports `live` but carries no real audio, so only the first recording of a launch ever worked. iOS now keeps one mic stream alive across recordings instead of stopping it in `stopRecording()`, and only releases it in `cancelRecording()` (called when the record screen itself unmounts). Android/web are unaffected and keep stopping tracks after every recording as before.
 - **Recording broken on iPhone (TestFlight build 21).** The live waveform's Web Audio `AnalyserNode` (reading the same mic `MediaStream` as `MediaRecorder`) interfered with iOS WKWebView's audio session and silently broke recording. iOS now never creates that `AudioContext`/`AnalyserNode` at all; `getLevel()` returns `null` on iOS and `LiveWaveform` falls back to its old animation there. The web `MediaRecorder` path itself (mimeType, timeslice, blob) is unchanged on every platform, and Android/web keep the real level meter.
 
 ### Added

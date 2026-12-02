@@ -143,6 +143,52 @@ test('on iOS, no AudioContext is created and getLevel() stays null (build 21 hot
   delete globalThis.window.Capacitor;
 });
 
+test('iOS: a second recording in the same session still captures audio (build 22 regression)', async () => {
+  // Reported by Omer: on iPhone the first recording after launching the app
+  // works, every recording after it in the same session is empty — reset
+  // only by fully closing and reopening the app. That is the signature of
+  // WKWebView returning a silent track from a second getUserMedia() call
+  // once the first recording's tracks were stopped.
+  let getUserMediaCalls = 0;
+  const started = [];
+  class FakeRecorder {
+    static isTypeSupported(t) { return t === 'audio/mp4'; }
+    constructor(s, opts) { this.stream = s; this.mimeType = opts?.mimeType || ''; }
+    start(timeslice) { started.push(timeslice); }
+    stop() {
+      queueMicrotask(() => {
+        this.ondataavailable({ data: new Blob([new Uint8Array(900)]) });
+        this.onstop();
+      });
+    }
+  }
+  const fakeTrack = { readyState: 'live', muted: false, stop() { this.readyState = 'ended'; } };
+  const fakeStream = { getTracks: () => [fakeTrack], getAudioTracks: () => [fakeTrack] };
+  globalThis.MediaRecorder = FakeRecorder;
+  globalThis.window = globalThis.window || {};
+  globalThis.window.Capacitor = { getPlatform: () => 'ios' };
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { mediaDevices: { getUserMedia: async () => { getUserMediaCalls += 1; return fakeStream; } } },
+  });
+  const { startRecording, stopRecording, cancelRecording } = await import('../src/recorder.js');
+
+  await startRecording();
+  const first = await stopRecording();
+  assert.equal(first.size, 900, 'first recording captures audio');
+  assert.equal(getUserMediaCalls, 1);
+  assert.equal(fakeTrack.readyState, 'live', 'iOS must not stop the mic tracks between recordings');
+
+  await startRecording();
+  const second = await stopRecording();
+  assert.equal(second.size, 900, 'second recording in the same session still captures audio, not silence');
+  assert.equal(getUserMediaCalls, 1, 'the second recording reuses the kept-alive stream instead of asking WKWebView again');
+
+  cancelRecording();
+  assert.equal(fakeTrack.readyState, 'ended', 'leaving the record screen still releases the mic');
+  delete globalThis.window.Capacitor;
+});
+
 test('known whisper-1 silence phrases match only as a whole transcript', () => {
   const hits = [
     'Thank you for watching',
