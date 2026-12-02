@@ -10,6 +10,15 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ---
 
+## [1.0.21] — 2026-12-02
+
+iOS **1.0.21 (21)**. Android **1.0.21 (26)**.
+
+### Added
+- **Live, voice-reactive recording waveform.** `LiveWaveform` now follows the real mic input level (RMS from a Web Audio `AnalyserNode`) instead of a fake sine animation, WhatsApp-style: bars stay low during silence and jump when speaking, with light smoothing. Recording itself is unchanged on both platforms (same web `MediaRecorder`, mimeType, timeslice and blob in `src/recorder.js`); the analyser only reads the same mic stream alongside it and is never connected to the speaker. Falls back to the previous animation if the `AnalyserNode` can't be created, so recording can't break because of this.
+
+---
+
 ## [1.0.20] — 2026-12-02
 
 iOS **1.0.20 (20)**. Android **1.0.20 (25)**.
