@@ -125,6 +125,15 @@ test('source is a short lowercase token or nothing', () => {
   assert.equal(normalizeFunnelSource(null), null);
 });
 
+test('review_requested is a valid step and is sent once', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ storage });
+  await markFunnel('review_requested', { ...NATIVE, storage, fetchImpl });
+  await markFunnel('review_requested', { ...NATIVE, storage, fetchImpl });
+  assert.deepEqual(calls.map((c) => c.body.step), ['review_requested']);
+});
+
 test('markFunnel sends each step once', async () => {
   const storage = memoryStorage();
   const { fetchImpl, calls } = recordingFetch();
@@ -185,7 +194,7 @@ test('an install that onboarded on an older version reports nothing', async () =
 test('step list and URL', () => {
   assert.deepEqual([...FUNNEL_STEPS], [
     'onboarding_done', 'child_added', 'moment_sent', 'answer_received',
-    'moment_rated', 'paywall_shown', 'paywall_dismissed', 'purchase',
+    'moment_rated', 'paywall_shown', 'paywall_dismissed', 'purchase', 'review_requested',
   ]);
   assert.equal(resolveFunnelUrl(''), 'https://kidsit.ai/api/funnel');
   assert.equal(resolveFunnelUrl(' https://preview.test/api/funnel/ '), 'https://preview.test/api/funnel');

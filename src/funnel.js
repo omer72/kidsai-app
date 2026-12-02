@@ -37,6 +37,7 @@ export const FUNNEL_STEPS = Object.freeze([
   'paywall_shown',
   'paywall_dismissed',
   'purchase',
+  'review_requested',
 ]);
 
 const KEY = 'kidai.funnel.v1';
