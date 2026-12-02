@@ -12,10 +12,11 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ## [1.0.20] — 2026-12-02
 
-iOS **1.0.20 (19)**. Android **1.0.20 (24)**.
+iOS **1.0.20 (20)**. Android **1.0.20 (25)**.
 
 ### Internal
 - **Funnel: `review_requested` step.** Fired via `markFunnel` right when the app asks the OS for an in-app rating (`InAppReview.requestReview()`), next to the existing `moment_rated` step. This records that we asked, not that Apple/Google actually showed a dialog or that the user acted on it. No price, paywall, or review-trigger logic changed.
+- **Production env guard.** `vite.config.js` now fails a production build if `VITE_API_BASE`, `VITE_RC_IOS_KEY`, `VITE_RC_ANDROID_KEY`, or `VITE_RC_ENTITLEMENT_ID` is empty, instead of silently shipping a demo-mode build. iOS build 19 and Android versionCode 24 were built from a checkout missing `.env` and shipped with an empty API base and RevenueCat keys (demo fallback UI, broken purchases); superseded by build 20 / versionCode 25 built with the real `.env`.
 
 ---
 
