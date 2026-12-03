@@ -29,7 +29,8 @@
     "restorePurchase": "Restaurar compra",
     "terms": "Términos",
     "privacy": "Privacidad",
-    "or": "o"
+    "or": "o",
+    "optional": "opcional"
   },
   "welcome": {
     "badge": "Creada por un padre, para padres",
@@ -70,6 +71,9 @@
     "headline1": "Todo Kidsit AI,",
     "headline2": "al alcance de tu mano.",
     "subhead": "Cancela cuando quieras. Prueba gratis de {{trial}}. Sin sorpresas en el cobro.",
+    "subheadNoTrial": "Cancela cuando quieras en la tienda. Sin sorpresas en el cobro.",
+    "productsUnavailable": "Las suscripciones no se cargaron desde la tienda. Revisa la conexión e inténtalo de nuevo.",
+    "priceUnavailable": "El precio aparece cuando la tienda termina de cargar.",
     "trialDefault": "7 días",
     "trialPeriod": {
       "day_one": "1 día",
@@ -107,18 +111,22 @@
     "perMonth": "al mes",
     "pricePair": "{{yearly}} al año o {{monthly}} al mes",
     "bestValue": "MEJOR VALOR",
-    "ctaTrialStart": "Empezar prueba gratis de 7 días",
+    "ctaTrialStart": "Empezar prueba gratis de {{trial}}",
     "ctaSubscribeYearly": "Suscríbete {{price}}/año",
     "ctaSubscribeMonthly": "Suscríbete {{price}}/mes",
     "tapToStart": "Toca para empezar",
-    "trialThenYearly": "Prueba gratis de 7 días, luego {{price}}/año",
-    "trialThenMonthly": "Prueba gratis de 7 días, luego {{price}}/mes",
+    "trialThenYearly": "Prueba gratis de {{trial}}, luego {{price}}/año",
+    "trialThenMonthly": "Prueba gratis de {{trial}}, luego {{price}}/mes",
     "billedYearly": "Cobrado {{price}} al año",
     "billedMonthly": "Cobrado {{price}} al mes",
     "trialStartFooter": "Acceso completo durante 7 días. No te pediremos pago hasta entonces.",
-    "autoRenewDisclosure": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en los ajustes de tu Apple ID. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
-    "autoRenewDisclosureAndroid": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en <store>Google Play › Pagos y suscripciones</store>. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
-    "autoRenewDisclosureWeb": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
+    "autoRenewDisclosure": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en los ajustes de tu Apple ID.",
+    "autoRenewDisclosureAndroid": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en <store>Google Play › Pagos y suscripciones</store>.",
+    "autoRenewDisclosureWeb": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período.",
+    "autoRenewDisclosureNoPrice": "Renovación automática. Cancela al menos 24 horas antes del final del período en los ajustes de tu Apple ID.",
+    "autoRenewDisclosureAndroidNoPrice": "Renovación automática. Cancela al menos 24 horas antes del final del período en <store>Google Play › Pagos y suscripciones</store>.",
+    "autoRenewDisclosureWebNoPrice": "Renovación automática. Cancela al menos 24 horas antes del final del período.",
+    "trialForfeiture": "La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
     "maybeLater": "Quizá más tarde",
     "productsLoading": "Los productos de suscripción aún se están cargando. Inténtalo en un momento.",
     "purchaseFailed": "La compra no se completó.",
@@ -136,6 +144,35 @@
     "promoCodeUnavailableWeb": "Los códigos promocionales se canjean en la app de iOS o Android.",
     "notice": {
       "freeLimit": "Ya usaste tus respuestas gratis. Elige un plan para continuar."
+    }
+  },
+  "trialOffer": {
+    "title": "Esa respuesta ya es tuya",
+    "body": "La prueba gratis se abre en la tienda, y hoy no se cobra. Puedes cerrar esto y seguir con las respuestas gratis.",
+    "cta": "Ver la prueba gratis",
+    "dismiss": "Ahora no"
+  },
+  "firstQuestion": {
+    "title": "Empieza con un momento así",
+    "body": "Elige uno y recibe una respuesta ahora. El nombre puede esperar.",
+    "addName": "Añadir nombre",
+    "suggestions": {
+      "store": {
+        "label": "Berrinche en una tienda",
+        "story": "Mi peque se tiró al suelo en una tienda y empezó a gritar. Me quedé sin palabras."
+      },
+      "bedtime": {
+        "label": "Pelea a la hora de dormir",
+        "story": "La hora de dormir se volvió una pelea larga. Se levanta una y otra vez y se me acabó la paciencia."
+      },
+      "hitting": {
+        "label": "Pegó a un hermano",
+        "story": "Le pegó a su hermano. Grité, y ahora todos están alterados."
+      },
+      "screens": {
+        "label": "Apagué la pantalla",
+        "story": "Apagué la pantalla y vino el berrinche. Necesito algo que decir ahora."
+      }
     }
   },
   "flowA": {
@@ -181,7 +218,9 @@
       "howWereTheyFeeling": "¿Cómo se sentía?",
       "whoElseWasThere": "¿Quién más estaba?",
       "howUrgent": "¿Qué tan urgente es?",
-      "getGuidance": "Obtener orientación"
+      "getGuidance": "Obtener orientación",
+      "addDetails": "Añadir detalles",
+      "skipDetails": "Saltar los detalles"
     }
   },
   "chips": {
@@ -267,7 +306,7 @@
   "kids": {
     "title": "Hijos",
     "addChild": "Añadir un hijo",
-    "addFirstHint": "Primero añade a tu hijo. Después podrás grabar o escribir lo que pasó.",
+    "addFirstHint": "Puedes preguntar ahora, incluso sin un nombre. El nombre hace la siguiente respuesta más concreta.",
     "addAnotherUnlock": "Añadir otro hijo — desbloquear",
     "editKid": "Editar hijo",
     "namePlaceholder": "Nombre del hijo",
@@ -594,5 +633,10 @@
   },
   "free": {
     "left": "Respuestas gratis restantes: {{count}}"
+  },
+  "freeReminder": {
+    "title": "Queda 1 respuesta gratis",
+    "body": "Después de la siguiente, un plan es lo que mantiene las respuestas. Esta sigue siendo gratis.",
+    "dismiss": "Entendido"
   }
 }

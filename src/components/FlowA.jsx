@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
@@ -10,6 +11,7 @@ import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '.
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { kidAgeYears } from '../storage';
 import { useHardwareBack } from '../backbutton';
+import { EMPTY_MOMENT_CONTEXT, SUGGESTED_QUESTIONS } from '../conversion';
 
 function useScreenTier() {
   const read = () => {
@@ -33,7 +35,7 @@ function kidYearsKey(kid) {
   return 'flowA.kidYears';
 }
 
-export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensureConsent, ensureAccess, onAccessDenied }) {
+export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false, header = null, composeBar = null }) {
   const { t } = useTranslation();
   const tier = useScreenTier();
   const tight = tier !== 'regular';
@@ -171,11 +173,40 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const h = new Date().getHours();
     const greeting = h < 12 ? t('flowA.greeting.morning') : h < 18 ? t('flowA.greeting.afternoon') : t('flowA.greeting.evening');
     const activeKidObj = kids.find((k) => k.id === activeKid) || kids[0];
-    const noKid = kids.length === 0;
-    const micSize = tier === 'short' ? 84 : tier === 'compact' ? 128 : 156;
+    // One page scroll (the shell's scroller). The mic is portaled into the
+    // bar between that scroller and the tab bar, so it stays put and the
+    // page underneath can be as tall as it needs.
+    const promptFirst = showSuggestions && stage === 'idle';
+    const micSize = tier === 'short' ? 72 : tier === 'compact' ? 96 : 128;
+    const mic = (
+      <div data-mic-block style={{
+        flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center',
+        padding: '4px 0 8px', background: tokens.bg,
+      }}>
+        <MicButton
+          recording={stage === 'recording'}
+          onStart={handleMicStart}
+          onStop={handleMicStop}
+          onCancel={handleMicCancel}
+          size={micSize}
+          disabled={stage === 'transcribing'}
+        />
+        <div style={{ marginTop: promptFirst ? 4 : tight ? 8 : 16, fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>
+          {stage === 'recording' ? t('flowA.releaseWhenDone') : stage === 'transcribing' ? t('common.working') : t('flowA.pressAndHold')}
+        </div>
+        <button data-type-link onClick={() => { if (!ensureAccess || ensureAccess()) setStage('recorded'); }} disabled={stage === 'transcribing'} style={{
+          marginTop: promptFirst ? 2 : tight ? 6 : 14, background: 'transparent', border: 'none',
+          cursor: stage === 'transcribing' ? 'not-allowed' : 'pointer',
+          fontFamily: tokens.sans, fontSize: fs(13), color: tokens.primary, fontWeight: 600,
+          opacity: stage === 'transcribing' ? 0.5 : 1,
+        }}>
+          {t('flowA.orTypeItOut')}
+        </button>
+      </div>
+    );
     return (
-      <div style={{ padding: tight ? '8px 22px 128px' : '14px 22px 140px', minHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ marginBottom: tight ? 8 : 16 }}>
+      <div style={{ padding: '0 22px 16px' }}>
+        <div style={{ marginBottom: promptFirst || tight ? 6 : 12 }}>
           <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>{greeting}</div>
           <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, marginTop: 2, letterSpacing: -0.2 }}>
             {activeKidObj
@@ -306,8 +337,33 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         )}
 
+        {promptFirst && (
+          <div data-suggested-questions style={{ marginBottom: 8 }}>
+            <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink, letterSpacing: -0.2 }}>
+              {t('firstQuestion.title')}
+            </div>
+            <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
+              {t('firstQuestion.body')}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {SUGGESTED_QUESTIONS.map((question) => (
+                <Chip
+                  key={question.id}
+                  dense
+                  onClick={() => onSubmit({ story: t(question.storyKey), ctx: { ...EMPTY_MOMENT_CONTEXT } })}
+                >
+                  {t(question.labelKey)}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {header}
+
+        {!promptFirst && <div data-prompt-card>
         <Card style={{
-          marginBottom: 'auto',
+          marginBottom: 12,
           background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
           borderColor: stage === 'recording' ? 'transparent' : tokens.line,
           transition: 'all .3s',
@@ -334,7 +390,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
                 ? t('flowA.promptTranscribing')
                 : t('flowA.promptIdle')}
           </div>
-          {tier !== 'short' && (
+          {tier === 'regular' && (
             <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
               <LiveWaveform active={stage === 'recording'} bars={32}/>
             </div>
@@ -349,35 +405,17 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
           )}
         </Card>
+        </div>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: tier === 'short' ? 4 : tight ? 12 : 32 }}>
-          <MicButton
-            recording={stage === 'recording'}
-            onStart={handleMicStart}
-            onStop={handleMicStop}
-            onCancel={handleMicCancel}
-            size={micSize}
-            disabled={noKid || stage === 'transcribing'}
-          />
-          <div style={{ marginTop: tight ? 8 : 16, fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>
-            {stage === 'recording' ? t('flowA.releaseWhenDone') : stage === 'transcribing' ? t('common.working') : t('flowA.pressAndHold')}
-          </div>
-          <button data-type-link onClick={() => { if (!ensureAccess || ensureAccess()) setStage('recorded'); }} disabled={noKid || stage === 'transcribing'} style={{
-            marginTop: tight ? 6 : 14, background: 'transparent', border: 'none',
-            cursor: noKid || stage === 'transcribing' ? 'not-allowed' : 'pointer',
-            fontFamily: tokens.sans, fontSize: fs(13), color: tokens.primary, fontWeight: 600,
-            opacity: noKid || stage === 'transcribing' ? 0.5 : 1,
-          }}>
-            {t('flowA.orTypeItOut')}
-          </button>
-        </div>
+        {composeBar ? createPortal(mic, composeBar) : null}
       </div>
     );
   }
 
   if (stage === 'recorded') {
     return (
-      <div style={{ padding: '14px 22px 140px' }}>
+      <div style={{ padding: '14px 22px 24px' }}>
+        {header}
         <div style={{
           fontFamily: tokens.sans, fontSize: fs(12), fontWeight: 600,
           color: tokens.ink3, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 10,
@@ -406,16 +444,24 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           }}
         />
 
+        <div data-story-actions>
         <div style={{ display: 'flex', gap: 10 }}>
           <GhostButton onClick={() => { setStage('idle'); setElapsed(0); setStory(''); setRecError(''); }} style={{ flex: 1, justifyContent: 'center' }}>
             {t('common.startOver')}
           </GhostButton>
-          <PrimaryButton
-            onClick={() => (isStoryThin(story) ? setThinNudgeOpen(true) : setStage('context'))}
-            disabled={!story.trim()} style={{ flex: 2 }}
+          <GhostButton
+            onClick={() => { if (story.trim()) setStage('context'); }}
+            style={{ flex: 1, justifyContent: 'center', opacity: story.trim() ? 1 : 0.45 }}
           >
-            {t('common.continue')} <Icon.ArrowRight s={16} c={story.trim() ? '#fff' : tokens.ink3}/>
-          </PrimaryButton>
+            {t('flowA.context.addDetails')}
+          </GhostButton>
+        </div>
+        <PrimaryButton
+          onClick={() => (isStoryThin(story) ? setThinNudgeOpen(true) : onSubmit({ story, ctx }))}
+          disabled={!story.trim()} full style={{ marginTop: 10 }}
+        >
+          {t('flowA.context.getGuidance')} <Icon.ArrowRight s={16} c={story.trim() ? '#fff' : tokens.ink3}/>
+        </PrimaryButton>
         </div>
 
         <ConfirmDialog
@@ -424,7 +470,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           body={t('thinStory.body')}
           confirmLabel={t('thinStory.continueAnyway')}
           cancelLabel={t('thinStory.addMore')}
-          onConfirm={() => { setThinNudgeOpen(false); setStage('context'); }}
+          onConfirm={() => { setThinNudgeOpen(false); onSubmit({ story, ctx }); }}
           onCancel={() => setThinNudgeOpen(false)}
         />
       </div>
@@ -457,7 +503,8 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const canNext = !!val;
 
     return (
-      <div style={{ padding: '14px 22px 140px' }}>
+      <div style={{ padding: '14px 22px 24px' }}>
+        {header}
         <div style={{ display: 'flex', gap: 4, marginBottom: 22 }}>
           {steps.map((_, i) => (
             <div key={i} style={{
@@ -490,6 +537,13 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             {step < steps.length - 1 ? t('common.next') : t('flowA.context.getGuidance')} <Icon.ArrowRight s={16} c={canNext ? '#fff' : tokens.ink3}/>
           </PrimaryButton>
         </div>
+        <button data-skip-details type="button" onClick={() => onSubmit({ story, ctx })} style={{
+          marginTop: 12, width: '100%', padding: 10, background: 'transparent', border: 'none',
+          cursor: 'pointer', fontFamily: tokens.sans, fontSize: fs(14), fontWeight: 600,
+          color: tokens.primary,
+        }}>
+          {t('flowA.context.skipDetails')}
+        </button>
       </div>
     );
   }

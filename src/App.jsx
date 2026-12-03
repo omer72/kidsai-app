@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyTheme, applyFontSize, tokens, fs } from './theme';
-import { loadSettings, saveSettings, loadKids, saveKids, loadHistory, appendHistory, updateHistoryEntry, clearAll, loadDigestMeta, saveDigestMeta } from './storage';
+import { loadSettings, saveSettings, loadKids, saveKids, loadHistory, saveHistory, appendHistory, updateHistoryEntry, clearAll, loadDigestMeta, saveDigestMeta } from './storage';
 import { AccessError, getGuidance, hasApiKey } from './openai';
 import { normalizeGuidance } from './taxonomy';
 import { aggregateDigest, digestConfig, noteDigestOpened } from './digest';
@@ -26,11 +26,13 @@ import { SettingsScreen } from './components/Settings';
 import { SubscriptionScreen } from './components/TrialScreens';
 import { AIConsentModal } from './components/AIConsent';
 import { DigestBanner, DigestScreen } from './components/Digest';
+import { FreeReminderCard, TrialOfferCard } from './components/ConversionCards';
 
 import { INSET_TOP_MIN, isNativeApp } from './platform';
 import { useHardwareBack } from './backbutton';
 import { flushFunnel, initFunnel, markFunnel, setFunnelContext } from './funnel';
 import { captureAppLink, navigationForAppLink } from './appLinks';
+import { claimUnscopedMoments, firstChildName, freeReminderDue, showFirstQuestionPrompts, trialOfferDue, trialOfferVisible } from './conversion';
 
 // Positive closes (Helped / Really helped) before the store review prompt.
 const REVIEW_AFTER_POSITIVE = 1;
@@ -63,7 +65,7 @@ function useViewport() {
 function MainApp({ settings, setSettings, kids, setKids, history, setHistory, setEntryFeedback, onClearData, fullscreen, billing, onBillingChange, digestMeta, setDigestMeta, appLinkSeq = 0 }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState('home');
-  const [firstKid, setFirstKid] = useState({ name: '', age: '' });
+  const [firstKidName, setFirstKidName] = useState('');
   const [activeKidId, setActiveKidId] = useState(kids[0]?.id || null);
   const [flowState, setFlowState] = useState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
   const [paywallOpen, setPaywallOpen] = useState(false);
@@ -74,7 +76,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   const [consentRequest, setConsentRequest] = useState(null); // resolver for an in-flight consent ask
   const [digestOpen, setDigestOpen] = useState(false);
   const [kidsEditing, setKidsEditing] = useState(false);
+  const [trialHolding, setTrialHolding] = useState(false);
   const appliedLink = useRef(0);
+  const scrollRef = useRef(null);
+  const [composeBar, setComposeBar] = useState(null);
   const onKidsEditing = useCallback((editing) => setKidsEditing(!!editing), []);
 
   // Cold launch only. A link while the app is open does not bump appLinkSeq,
@@ -93,6 +98,12 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
     }
   }, [appLinkSeq, flowState, kidsEditing]);
 
+  // The answer screen can be scrolled. Coming back to compose must start at
+  // the top, or the reminder (and the mic) open already off-screen.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [flowState.stage]);
+
   const entitled = !!billing?.entitled;
   const inTrial = !!billing?.inTrial;
   const visibleKids = useMemo(() => (entitled ? kids : kids.slice(0, 1)), [kids, entitled]);
@@ -105,6 +116,43 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   }, [entitled, activeKidId, visibleKids]);
 
   const activeKid = useMemo(() => visibleKids.find((k) => k.id === activeKidId) || visibleKids[0], [visibleKids, activeKidId]);
+
+  const trialDue = trialOfferDue({
+    entitled,
+    status: settings.trialOffer,
+    introPaywallShown: !!settings.introPaywallShown,
+    stage: flowState.stage,
+    hasResponse: !!flowState.response,
+    hasError: !!flowState.error,
+  });
+  useEffect(() => {
+    if (!trialDue) return;
+    setTrialHolding(true);
+    markFunnel('trial_offer_shown');
+    setSettings((prev) => (prev.trialOffer ? prev : { ...prev, trialOffer: 'shown' }));
+  }, [trialDue]);
+  useEffect(() => {
+    if (flowState.stage !== 'response') setTrialHolding(false);
+  }, [flowState.stage]);
+  const trialVisible = trialOfferVisible({
+    entitled,
+    status: settings.trialOffer,
+    stage: flowState.stage,
+    hasResponse: !!flowState.response,
+    hasError: !!flowState.error,
+    holding: trialHolding,
+  });
+  const dismissTrialOffer = () => {
+    setTrialHolding(false);
+    setSettings((prev) => ({ ...prev, trialOffer: 'dismissed' }));
+    markFunnel('trial_offer_dismissed');
+  };
+  const acceptTrialOffer = () => {
+    setTrialHolding(false);
+    setSettings((prev) => ({ ...prev, trialOffer: 'accepted' }));
+    markFunnel('trial_offer_accepted');
+    openPaywall('first_moment');
+  };
   const FlowComponent = settings.flow === 'B' ? FlowB : FlowA;
 
   // Apple Review 5.1.2(i) — require explicit consent before any data leaves
@@ -120,6 +168,14 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   // Free answers left, as last reported by the server. Null when unknown
   // (subscriber, first run, or the server gate is not enforced).
   const freeRemaining = typeof settings.freeRemaining === 'number' ? settings.freeRemaining : null;
+  const showFreeReminder = freeReminderDue({
+    entitled,
+    freeRemaining,
+    status: settings.freeReminder,
+  }) && tab === 'home' && flowState.stage === 'compose' && !digestOpen;
+  const dismissFreeReminder = () => {
+    setSettings((prev) => ({ ...prev, freeReminder: 'dismissed' }));
+  };
 
   const openPaywall = (source) => {
     setPaywallNotice(source === 'free_limit' ? 'freeLimit' : null);
@@ -221,42 +277,38 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       const positive = rating === 'better' || rating === 'great';
       const reviewUses = (settings.reviewUses || 0) + (positive ? 1 : 0);
       const native = !!(window.Capacitor?.isNativePlatform?.());
-      // The first paywall now comes after the first finished moment, not
-      // before the app has shown anything. Once per install, never for a
-      // subscriber, and never stacked on the review prompt: when both are
-      // due the paywall goes first and the review waits for a later save.
-      const showIntroPaywall = !entitled && !settings.introPaywallShown;
-      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native && !showIntroPaywall;
-      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk || showIntroPaywall) {
+      // The hard paywall stays on the free-answer limit, another child, and
+      // Settings. The trial offer on this answer is separate and already
+      // done by the time the moment closes, so a store review can ask now.
+      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native;
+      const leaveTrial = settings.trialOffer === 'shown';
+      if (leaveTrial) markFunnel('trial_offer_dismissed');
+      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk || leaveTrial) {
         setSettings((prev) => ({
           ...prev,
           reviewUses,
           askedForReview: prev.askedForReview || shouldAsk,
-          introPaywallShown: prev.introPaywallShown || showIntroPaywall,
+          trialOffer: prev.trialOffer === 'shown' ? 'dismissed' : prev.trialOffer,
         }));
       }
       if (shouldAsk) InAppReview.requestReview().catch(() => {});
-      if (showIntroPaywall) openPaywall('first_moment');
     }
     setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
   };
 
 
-  // First kid from the home screen: name and age (what the guidance needs) are enough to start. The intake
-  // questionnaire stays optional, under Kids > edit.
-  const firstKidInput = {
-    padding: 12, borderRadius: 10, border: `1px solid ${tokens.line}`,
-    fontFamily: tokens.sans, fontSize: fs(15), outline: 'none',
-    background: tokens.surface, color: tokens.ink, width: '100%', boxSizing: 'border-box',
-  };
-  const firstKidReady = !!firstKid.name.trim() && firstKid.age !== '';
+  // A name is optional and can wait until after the first answer. Age and the
+  // intake stay on the kid profile.
+  const namedChild = firstChildName(firstKidName);
   const addFirstKid = () => {
-    if (!firstKidReady) return;
-    const kid = { ...newKid({ ...EMPTY_FORM, name: firstKid.name }, 0), age: Number(firstKid.age) };
+    if (!namedChild) return;
+    const kid = newKid({ ...EMPTY_FORM, name: namedChild }, 0);
     setKids([kid]);
     markFunnel('child_added');
+    const claimed = claimUnscopedMoments(history, kid.id);
+    if (claimed !== history) setHistory(saveHistory(claimed));
     setActiveKidId(kid.id);
-    setFirstKid({ name: '', age: '' });
+    setFirstKidName('');
   };
 
   const goFollowup = () => setFlowState((s) => ({ ...s, stage: 'followup' }));
@@ -277,6 +329,9 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             ...s,
             response: s.response ? { ...s.response, situation } : s.response,
           }))}
+          offer={trialVisible ? (
+            <TrialOfferCard onAccept={acceptTrialOffer} onDismiss={dismissTrialOffer}/>
+          ) : null}
         />
       );
     } else if (flowState.stage === 'followup') {
@@ -299,10 +354,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       const digestAgg = activeKid
         ? aggregateDigest(history, { kidId: activeKid.id, cadence: digest.cadence })
         : null;
-      content = (
+      const composeHeader = (
         <>
           {digest.enabled && activeKid && digestAgg && (
-            <div style={{ padding: '8px 20px 0', maxWidth: '100%' }}>
+            <div style={{ padding: '8px 0 0', maxWidth: '100%' }}>
               <DigestBanner
                 kidName={activeKid.name}
                 cadence={digest.cadence}
@@ -316,16 +371,19 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               />
             </div>
           )}
-          {!entitled && freeRemaining !== null && freeRemaining > 0 && (
+          {showFreeReminder ? (
+            <div style={{ padding: '6px 0 0' }}>
+              <FreeReminderCard onDismiss={dismissFreeReminder}/>
+            </div>
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
             <div data-free-left style={{
-              padding: '8px 20px 0', textAlign: 'center',
+              padding: '8px 0 0', textAlign: 'center',
               fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
             }}>{t('free.left', { count: freeRemaining })}</div>
-          )}
+          ))}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
-            // After the first answer: the intake makes the next ones more focused.
             <div data-intake-prompt style={{
-              margin: '12px 20px 0', padding: 16, borderRadius: 18,
+              margin: '12px 0 0', padding: 16, borderRadius: 18,
               background: tokens.primarySoft, border: `1px solid ${tokens.primary}40`,
             }}>
               <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink }}>
@@ -347,31 +405,26 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             </div>
           )}
           {kids.length === 0 && (
-            // The compose controls are disabled without a kid: say why, and
-            // give the way out (App Review 2.1(a): "no further action").
-            <div data-add-kid-first style={{ padding: '12px 20px 0' }}>
-              <div style={{ fontFamily: tokens.sans, fontSize: fs(14), color: tokens.ink2, marginBottom: 10 }}>{t('kids.addFirstHint')}</div>
-              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div data-add-kid-first style={{ padding: '6px 0 0' }}>
+              <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.3, marginBottom: 6 }}>{t('kids.addFirstHint')}</div>
+              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
-                  value={firstKid.name} onChange={(e) => setFirstKid({ ...firstKid, name: e.target.value })}
+                  value={firstKidName} onChange={(e) => setFirstKidName(e.target.value)}
                   placeholder={t('kids.namePlaceholder')}
-                  style={firstKidInput}
+                  style={{
+                    padding: '8px 12px', borderRadius: 10, border: `1px solid ${tokens.line}`,
+                    fontFamily: tokens.sans, fontSize: fs(15), outline: 'none',
+                    background: tokens.surface, color: tokens.ink, flex: 1, minWidth: 0, boxSizing: 'border-box',
+                  }}
                 />
-                <select
-                  value={firstKid.age} onChange={(e) => setFirstKid({ ...firstKid, age: e.target.value })}
-                  style={{ ...firstKidInput, height: 45, color: firstKid.age === '' ? tokens.ink3 : tokens.ink }}
-                >
-                  <option value="" disabled>{t('intake.q.age.otherPlaceholder')}</option>
-                  {/* 0 = under 1, 13 = 13 or older; same labels as the intake. */}
-                  {['under1', ...Array.from({ length: 12 }, (_, n) => String(n + 1)), 'older'].map((id, n) => (
-                    <option key={id} value={n}>{t(`intake.q.age.${id}`)}</option>
-                  ))}
-                </select>
-                <PrimaryButton full disabled={!firstKidReady}>{t('kids.addChild')}</PrimaryButton>
+                <PrimaryButton disabled={!namedChild} style={{ padding: '8px 14px' }}>{t('firstQuestion.addName')}</PrimaryButton>
               </form>
             </div>
           )}
-          <FlowComponent
+        </>
+      );
+      content = (
+        <FlowComponent
           key={settings.flow}
           kids={visibleKids}
           activeKid={activeKidId}
@@ -381,8 +434,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           ensureConsent={ensureConsent}
           ensureAccess={ensureAccess}
           onAccessDenied={accessDenied}
+          showSuggestions={showFirstQuestionPrompts({ history, kidId: activeKid?.id })}
+          header={composeHeader}
+          composeBar={composeBar}
         />
-        </>
       );
     }
   } else if (tab === 'history') {
@@ -397,7 +452,9 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       if (firstKidAdded) {
         markFunnel('child_added');
         setActiveKidId(next[0].id);
-        setFirstKidPending(true);
+        const claimed = claimUnscopedMoments(history, next[0].id);
+        if (claimed !== history) setHistory(saveHistory(claimed));
+        setTab('home');
       }
     };
     content = (
@@ -416,7 +473,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   } else {
     if (subscriptionOpen && billing?.entitled) {
       content = (
-        <div style={{ padding: '0 0 140px' }}>
+        <div style={{ padding: '0 0 24px' }}>
           <SubscriptionScreen
             billing={billing}
             fullscreen={fullscreen}
@@ -464,7 +521,8 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       fontFamily: tokens.sans, color: tokens.ink,
     }}>
       {topBar}
-      <div data-kb-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
+      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
+      <div ref={setComposeBar} data-compose-bar />
       <TabBar current={tab} onChange={(next) => { setDigestOpen(false); setIntakeKidId(null); setTab(next); }}/>
       {paywallOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 100, background: tokens.bg }}>
@@ -642,8 +700,8 @@ export function App() {
       />
     );
   } else if (phase === 'onboarding') {
-    // No paywall here: the first one comes after the first finished moment
-    // (closeMoment in MainApp), once the parent has seen a real answer.
+    // No paywall here. A trial card appears on the first good answer, and the
+    // hard paywall waits until the free answers are used up.
     inner = <OnboardingScreen onDone={() => (settings.aiConsent ? finishOnboarding() : setPhase('consent'))} fullscreen={fullscreen}/>;
   } else if (phase === 'consent') {
     inner = (

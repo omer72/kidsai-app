@@ -161,7 +161,7 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
     const kid = newKid(form, kids.length);
     setKids([...kids, kid]);
     setForm(EMPTY_FORM); setAdding(false);
-    setIntakeId(kid.id);
+    // The intake stays optional. Home offers it after the first answer.
   };
 
   const startEdit = (k) => {
@@ -210,7 +210,7 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
   }
 
   return (
-    <div style={{ padding: '14px 20px 140px' }}>
+    <div style={{ padding: '14px 20px 24px' }}>
       <div style={{
         fontFamily: tokens.serif, fontSize: fs(28), color: tokens.ink,
         letterSpacing: -0.3, fontWeight: 500, marginBottom: 14,

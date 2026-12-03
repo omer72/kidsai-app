@@ -185,7 +185,8 @@ test('an install that onboarded on an older version reports nothing', async () =
 test('step list and URL', () => {
   assert.deepEqual([...FUNNEL_STEPS], [
     'onboarding_done', 'child_added', 'moment_sent', 'answer_received',
-    'moment_rated', 'paywall_shown', 'paywall_dismissed', 'purchase',
+    'moment_rated', 'trial_offer_shown', 'trial_offer_accepted', 'trial_offer_dismissed',
+    'free_reminder_shown', 'paywall_shown', 'paywall_dismissed', 'purchase',
   ]);
   assert.equal(resolveFunnelUrl(''), 'https://kidsit.ai/api/funnel');
   assert.equal(resolveFunnelUrl(' https://preview.test/api/funnel/ '), 'https://preview.test/api/funnel');

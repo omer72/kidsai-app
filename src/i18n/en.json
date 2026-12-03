@@ -29,7 +29,8 @@
     "restorePurchase": "Restore purchase",
     "terms": "Terms",
     "privacy": "Privacy",
-    "or": "or"
+    "or": "or",
+    "optional": "optional"
   },
   "welcome": {
     "badge": "Built by a parent, for parents",
@@ -70,6 +71,9 @@
     "headline1": "The full Kidsit AI,",
     "headline2": "at your fingertips.",
     "subhead": "Cancel anytime. {{trial}} free trial. No surprise charges.",
+    "subheadNoTrial": "Cancel anytime in the store. No surprise charges.",
+    "productsUnavailable": "Subscriptions didn't load from the store. Check the connection and try again.",
+    "priceUnavailable": "The price appears when the store finishes loading.",
     "trialDefault": "7-day",
     "trialPeriod": {
       "day_one": "1-day",
@@ -103,18 +107,22 @@
     "perMonth": "per month",
     "pricePair": "{{yearly}} per year or {{monthly}} per month",
     "bestValue": "BEST VALUE",
-    "ctaTrialStart": "Start 7-day free trial",
+    "ctaTrialStart": "Start {{trial}} free trial",
     "ctaSubscribeYearly": "Subscribe {{price}}/yr",
     "ctaSubscribeMonthly": "Subscribe {{price}}/mo",
     "tapToStart": "Tap to start",
-    "trialThenYearly": "7-day free trial, then {{price}}/year",
-    "trialThenMonthly": "7-day free trial, then {{price}}/month",
+    "trialThenYearly": "{{trial}} free trial, then {{price}}/year",
+    "trialThenMonthly": "{{trial}} free trial, then {{price}}/month",
     "billedYearly": "Billed {{price}} per year",
     "billedMonthly": "Billed {{price}} per month",
     "trialStartFooter": "Full access for 7 days. We won't ask for payment until then.",
-    "autoRenewDisclosure": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via your Apple ID account settings. Any unused portion of a free trial is forfeited when you purchase a subscription.",
-    "autoRenewDisclosureAndroid": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via <store>Google Play › Payments & subscriptions</store>. Any unused portion of a free trial is forfeited when you purchase a subscription.",
-    "autoRenewDisclosureWeb": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends. Any unused portion of a free trial is forfeited when you purchase a subscription.",
+    "autoRenewDisclosure": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via your Apple ID account settings.",
+    "autoRenewDisclosureAndroid": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via <store>Google Play › Payments & subscriptions</store>.",
+    "autoRenewDisclosureWeb": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends.",
+    "autoRenewDisclosureNoPrice": "Auto-renewing. Cancel anytime at least 24 hours before the period ends via your Apple ID account settings.",
+    "autoRenewDisclosureAndroidNoPrice": "Auto-renewing. Cancel anytime at least 24 hours before the period ends via <store>Google Play › Payments & subscriptions</store>.",
+    "autoRenewDisclosureWebNoPrice": "Auto-renewing. Cancel anytime at least 24 hours before the period ends.",
+    "trialForfeiture": "Any unused portion of a free trial is forfeited when you purchase a subscription.",
     "maybeLater": "Maybe later",
     "productsLoading": "Subscription products are still loading. Try again in a moment.",
     "purchaseFailed": "Purchase did not complete.",
@@ -132,6 +140,35 @@
     "promoCodeUnavailableWeb": "Promo codes can be redeemed in the iOS or Android app.",
     "notice": {
       "freeLimit": "You've used your free answers. Choose a plan to keep going."
+    }
+  },
+  "trialOffer": {
+    "title": "That answer is yours",
+    "body": "A free trial opens in the store, and you are not charged today. You can close this and keep the free answers.",
+    "cta": "See the free trial",
+    "dismiss": "Not now"
+  },
+  "firstQuestion": {
+    "title": "Start with a moment like this",
+    "body": "Tap one and get an answer now. A name can wait.",
+    "addName": "Add name",
+    "suggestions": {
+      "store": {
+        "label": "Meltdown in a store",
+        "story": "My child dropped to the floor in a store and started screaming. I froze and did not know what to say."
+      },
+      "bedtime": {
+        "label": "Bedtime fight",
+        "story": "Bedtime turned into a long fight. They keep getting up and I am out of patience."
+      },
+      "hitting": {
+        "label": "Hit a sibling",
+        "story": "My child hit their sibling. I yelled, and now everyone is upset."
+      },
+      "screens": {
+        "label": "Screen turned off",
+        "story": "I turned the screen off and they melted down. I need something to say right now."
+      }
     }
   },
   "flowA": {
@@ -177,7 +214,9 @@
       "howWereTheyFeeling": "How were they feeling?",
       "whoElseWasThere": "Who else was there?",
       "howUrgent": "How urgent is this?",
-      "getGuidance": "Get guidance"
+      "getGuidance": "Get guidance",
+      "addDetails": "Add details",
+      "skipDetails": "Skip details"
     }
   },
   "chips": {
@@ -263,7 +302,7 @@
   "kids": {
     "title": "Kids",
     "addChild": "Add a child",
-    "addFirstHint": "Add your child first. Then you can record or type what happened.",
+    "addFirstHint": "You can ask right now, even before a name. A name makes the next answer more specific.",
     "addAnotherUnlock": "Add another child — unlock",
     "editKid": "Edit kid",
     "namePlaceholder": "Child's name",
@@ -590,5 +629,10 @@
   },
   "free": {
     "left": "Free answers left: {{count}}"
+  },
+  "freeReminder": {
+    "title": "1 free answer left",
+    "body": "After the next one, a plan is what keeps the answers coming. This one is still free.",
+    "dismiss": "Got it"
   }
 }

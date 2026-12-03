@@ -4,6 +4,7 @@
 import { Purchases, LOG_LEVEL } from '@revenuecat/purchases-capacitor';
 import { attachAffiliateToRevenueCat } from './affiliate';
 import { readInstallReferrer, referrerAttributes } from './installReferrer';
+import { introPeriodForPackage, resolveOfferingPackages, selectPurchaseTarget } from './billingOffers';
 
 const IOS_API_KEY = (import.meta.env.VITE_RC_IOS_KEY || '').trim();
 const ANDROID_API_KEY = (import.meta.env.VITE_RC_ANDROID_KEY || '').trim();
@@ -122,18 +123,21 @@ export async function getOfferings() {
       })),
       allOfferingIds: Object.keys(offerings.all || {}),
     }, null, 2));
-    const { current } = offerings;
-    if (!current) {
-      console.log('[billing] getOfferings: no current offering set');
-      return { monthly: null, yearly: null };
-    }
-    const monthly = current.monthly || current.availablePackages?.find((p) => /month/i.test(p.identifier)) || null;
-    const yearly = current.annual || current.availablePackages?.find((p) => /year|annual/i.test(p.identifier)) || null;
+    const resolved = resolveOfferingPackages(offerings);
+    if (!offerings.current) console.log('[billing] getOfferings: no current offering set');
     console.log('[billing] getOfferings: resolved', {
-      monthly: monthly ? { id: monthly.identifier, productId: monthly.product?.identifier } : null,
-      yearly: yearly ? { id: yearly.identifier, productId: yearly.product?.identifier } : null,
+      currentId: resolved.currentId,
+      empty: resolved.empty,
+      monthly: resolved.monthly ? { id: resolved.monthly.identifier, productId: resolved.monthly.product?.identifier } : null,
+      yearly: resolved.yearly ? {
+        id: resolved.yearly.identifier,
+        productId: resolved.yearly.product?.identifier,
+        defaultOption: resolved.yearly.product?.defaultOption?.id || null,
+        optionIds: (resolved.yearly.product?.subscriptionOptions || []).map((option) => option.id),
+        trialOption: selectPurchaseTarget(resolved.yearly, platform()).kind,
+      } : null,
     });
-    return { monthly, yearly };
+    return resolved;
   } catch (err) {
     console.log('[billing] getOfferings: error', err?.message || String(err));
     throw err;
@@ -142,6 +146,15 @@ export async function getOfferings() {
 
 export async function purchasePackage(pkg) {
   if (!billingAvailable()) throw new Error('Purchases unavailable on this platform.');
+  const target = selectPurchaseTarget(pkg, platform());
+  // Play: buy the free-trial offer when it is not the default option.
+  // The product id stays the one RevenueCat returned. iOS keeps purchasePackage,
+  // which is what applies an App Store introductory offer.
+  if (target.kind === 'option') {
+    console.log('[billing] purchase trial option', target.option.id);
+    const { customerInfo } = await Purchases.purchaseSubscriptionOption({ subscriptionOption: target.option });
+    return entitlementFromCustomerInfo(customerInfo);
+  }
   const { customerInfo } = await Purchases.purchasePackage({ aPackage: pkg });
   return entitlementFromCustomerInfo(customerInfo);
 }
@@ -167,11 +180,7 @@ export function priceString(pkg) {
 }
 
 export function introOfferPeriod(pkg) {
-  const intro = pkg?.product?.introPrice;
-  if (!intro) return null;
-  const n = intro.periodNumberOfUnits;
-  const unit = (intro.periodUnit || '').toLowerCase();
-  if (!n || !unit) return null;
-  // Structured so the UI can localize ("7-day" / "7 ימים") via i18n plurals.
-  return { n, unit };
+  // iOS reads introPrice. Android reads the free phase on the Play offer
+  // when introPrice is empty. Structured for i18n plurals ("7-day" / "7 ימים").
+  return introPeriodForPackage(pkg);
 }

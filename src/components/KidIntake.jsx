@@ -72,7 +72,7 @@ export function KidIntake({ kidName, initial, onSave, onCancel }) {
   }
 
   return (
-    <div style={{ padding: '14px 20px 140px' }}>
+    <div style={{ padding: '14px 20px 24px' }}>
       <div style={{ display: 'flex', gap: 5, marginBottom: 18 }}>
         {INTAKE_QUESTIONS.map((_, j) => (
           <div key={j} style={{
