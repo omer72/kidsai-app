@@ -625,5 +625,10 @@
   },
   "free": {
     "left": "Free answers left: {{count}}"
+  },
+  "freeReminder": {
+    "title": "1 free answer left",
+    "body": "After the next one, a plan is what keeps the answers coming. This one is still free.",
+    "dismiss": "Got it"
   }
 }

@@ -57,7 +57,7 @@ Not in the body: child id, names, stories, guidance text, age, birth date, gende
 
 ### Anonymous funnel counts — `POST https://kidsit.ai/api/funnel` (1.0.14)
 
-Native only. Not optional and not behind a toggle, unlike insights: each step (`onboarding_done`, `child_added`, `moment_sent`, `answer_received`, `moment_rated`, `trial_offer_shown`, `trial_offer_accepted`, `trial_offer_dismissed`, `paywall_shown`, `paywall_dismissed`, `purchase`) is posted once per install (`src/funnel.js`). An install that finished onboarding on an earlier version posts nothing. A build with `VITE_FUNNEL_URL=off` posts nothing.
+Native only. Not optional and not behind a toggle, unlike insights: each step (`onboarding_done`, `child_added`, `moment_sent`, `answer_received`, `moment_rated`, `trial_offer_shown`, `trial_offer_accepted`, `trial_offer_dismissed`, `free_reminder_shown`, `paywall_shown`, `paywall_dismissed`, `purchase`) is posted once per install (`src/funnel.js`). An install that finished onboarding on an earlier version posts nothing. A build with `VITE_FUNNEL_URL=off` posts nothing.
 
 Request: `credentials: 'omit'`, `cache: 'no-store'`, header `Content-Type: application/json` only. No `X-RC-User`, no cookies.
 

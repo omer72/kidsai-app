@@ -629,5 +629,10 @@
   },
   "free": {
     "left": "Respuestas gratis restantes: {{count}}"
+  },
+  "freeReminder": {
+    "title": "Queda 1 respuesta gratis",
+    "body": "Después de la siguiente, un plan es lo que mantiene las respuestas. Esta sigue siendo gratis.",
+    "dismiss": "Entendido"
   }
 }

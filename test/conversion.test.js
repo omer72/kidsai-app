@@ -7,6 +7,7 @@ import {
   claimUnscopedMoments,
   firstChildName,
   showFirstQuestionPrompts,
+  freeReminderDue,
   trialOfferDue,
   trialOfferVisible,
 } from '../src/conversion.js';
@@ -49,6 +50,21 @@ test('prompts show until this child has a moment', () => {
   assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'b' }], kidId: 'a' }), true);
   assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'a' }], kidId: 'a' }), false);
   assert.equal(showFirstQuestionPrompts({}), true);
+});
+
+test('the free-answer reminder is only when one remains', () => {
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: 1, status: undefined }), true);
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: 2 }), false);
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: 3 }), false);
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: 0 }), false);
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: null }), false);
+  assert.equal(freeReminderDue({ entitled: true, freeRemaining: 1 }), false);
+  assert.equal(freeReminderDue({ entitled: false, freeRemaining: 1, status: 'dismissed' }), false);
+  for (const lang of ['en', 'he', 'es']) {
+    const tree = locale(lang);
+    assert.equal(typeof lookup(tree, 'freeReminder.title'), 'string');
+    assert.equal(typeof lookup(tree, 'freeReminder.body'), 'string');
+  }
 });
 
 test('the trial offer shows on the first good answer and stays off the hard gate', () => {

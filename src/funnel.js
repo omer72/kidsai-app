@@ -37,6 +37,7 @@ export const FUNNEL_STEPS = Object.freeze([
   'trial_offer_shown',
   'trial_offer_accepted',
   'trial_offer_dismissed',
+  'free_reminder_shown',
   'paywall_shown',
   'paywall_dismissed',
   'purchase',

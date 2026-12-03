@@ -26,13 +26,13 @@ import { SettingsScreen } from './components/Settings';
 import { SubscriptionScreen } from './components/TrialScreens';
 import { AIConsentModal } from './components/AIConsent';
 import { DigestBanner, DigestScreen } from './components/Digest';
-import { TrialOfferCard } from './components/ConversionCards';
+import { FreeReminderCard, TrialOfferCard } from './components/ConversionCards';
 
 import { INSET_TOP_MIN, isNativeApp } from './platform';
 import { useHardwareBack } from './backbutton';
 import { flushFunnel, initFunnel, markFunnel, setFunnelContext } from './funnel';
 import { captureAppLink, navigationForAppLink } from './appLinks';
-import { claimUnscopedMoments, firstChildName, showFirstQuestionPrompts, trialOfferDue, trialOfferVisible } from './conversion';
+import { claimUnscopedMoments, firstChildName, freeReminderDue, showFirstQuestionPrompts, trialOfferDue, trialOfferVisible } from './conversion';
 
 // Positive closes (Helped / Really helped) before the store review prompt.
 const REVIEW_AFTER_POSITIVE = 1;
@@ -160,6 +160,18 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   // Free answers left, as last reported by the server. Null when unknown
   // (subscriber, first run, or the server gate is not enforced).
   const freeRemaining = typeof settings.freeRemaining === 'number' ? settings.freeRemaining : null;
+  const showFreeReminder = freeReminderDue({
+    entitled,
+    freeRemaining,
+    status: settings.freeReminder,
+  });
+  useEffect(() => {
+    if (!showFreeReminder) return;
+    markFunnel('free_reminder_shown');
+  }, [showFreeReminder]);
+  const dismissFreeReminder = () => {
+    setSettings((prev) => ({ ...prev, freeReminder: 'dismissed' }));
+  };
 
   const openPaywall = (source) => {
     setPaywallNotice(source === 'free_limit' ? 'freeLimit' : null);
@@ -355,12 +367,16 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               />
             </div>
           )}
-          {!entitled && freeRemaining !== null && freeRemaining > 0 && (
+          {showFreeReminder ? (
+            <div style={{ padding: '8px 20px 0' }}>
+              <FreeReminderCard onDismiss={dismissFreeReminder}/>
+            </div>
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
             <div data-free-left style={{
               padding: '8px 20px 0', textAlign: 'center',
               fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
             }}>{t('free.left', { count: freeRemaining })}</div>
-          )}
+          ))}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
             // After the first answer: the intake makes the next ones more focused.
             <div data-intake-prompt style={{
