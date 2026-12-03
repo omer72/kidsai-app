@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import {
+  EMPTY_MOMENT_CONTEXT,
+  SUGGESTED_QUESTIONS,
+  claimUnscopedMoments,
+  firstChildName,
+  showFirstQuestionPrompts,
+} from '../src/conversion.js';
+
+function locale(name) {
+  return JSON.parse(readFileSync(new URL(`../src/i18n/${name}.json`, import.meta.url)));
+}
+
+function lookup(tree, key) {
+  return key.split('.').reduce((node, part) => (node == null ? node : node[part]), tree);
+}
+
+test('a first child needs a name and nothing else', () => {
+  assert.equal(firstChildName('  Noa  '), 'Noa');
+  assert.equal(firstChildName('   '), null);
+  assert.equal(firstChildName(null), null);
+});
+
+test('suggested questions are ready in English, Hebrew, and Spanish', () => {
+  assert.equal(SUGGESTED_QUESTIONS.length, 4);
+  assert.deepEqual(EMPTY_MOMENT_CONTEXT, { location: null, mood: null, involved: null, urgency: null });
+  for (const lang of ['en', 'he', 'es']) {
+    const tree = locale(lang);
+    for (const question of SUGGESTED_QUESTIONS) {
+      const label = lookup(tree, question.labelKey);
+      const story = lookup(tree, question.storyKey);
+      assert.equal(typeof label, 'string', `${lang} ${question.labelKey}`);
+      assert.ok(label.trim().length > 0, `${lang} ${question.labelKey}`);
+      assert.ok(story.trim().split(/\s+/).length >= 3, `${lang} ${question.storyKey}`);
+    }
+    assert.equal(typeof lookup(tree, 'firstQuestion.title'), 'string');
+    assert.equal(typeof lookup(tree, 'flowA.context.skipDetails'), 'string');
+  }
+});
+
+test('prompts show until this child has a moment', () => {
+  assert.equal(showFirstQuestionPrompts({ history: [], kidId: null }), true);
+  assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'a' }], kidId: null }), false);
+  assert.equal(showFirstQuestionPrompts({ history: [], kidId: 'a' }), true);
+  assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'b' }], kidId: 'a' }), true);
+  assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'a' }], kidId: 'a' }), false);
+  assert.equal(showFirstQuestionPrompts({}), true);
+});
+
+test('the first name claims moments that were asked without a profile', () => {
+  const history = [{ id: 1 }, { id: 2, kidId: 'other' }, null];
+  const claimed = claimUnscopedMoments(history, 'noa');
+  assert.equal(claimed[0].kidId, 'noa');
+  assert.equal(claimed[1].kidId, 'other');
+  assert.equal(claimed[2], null);
+  assert.equal(claimUnscopedMoments(claimed, 'noa'), claimed);
+  assert.equal(claimUnscopedMoments(history, ''), history);
+  assert.equal(claimUnscopedMoments(null, 'noa'), null);
+});

@@ -77,6 +77,11 @@ export function loadHistory() {
   return read(KEYS.history, []);
 }
 
+export function saveHistory(items) {
+  write(KEYS.history, items);
+  return items;
+}
+
 export function appendHistory(entry) {
   const items = loadHistory();
   const next = [{ id: Date.now(), feedback: null, note: null, ...entry }, ...items];

@@ -29,7 +29,8 @@
     "restorePurchase": "Restore purchase",
     "terms": "Terms",
     "privacy": "Privacy",
-    "or": "or"
+    "or": "or",
+    "optional": "optional"
   },
   "welcome": {
     "badge": "Built by a parent, for parents",
@@ -134,6 +135,29 @@
       "freeLimit": "You've used your free answers. Choose a plan to keep going."
     }
   },
+  "firstQuestion": {
+    "title": "Start with a moment like this",
+    "body": "Tap one and get an answer now. A name can wait.",
+    "addName": "Add name",
+    "suggestions": {
+      "store": {
+        "label": "Meltdown in a store",
+        "story": "My child dropped to the floor in a store and started screaming. I froze and did not know what to say."
+      },
+      "bedtime": {
+        "label": "Bedtime fight",
+        "story": "Bedtime turned into a long fight. They keep getting up and I am out of patience."
+      },
+      "hitting": {
+        "label": "Hit a sibling",
+        "story": "My child hit their sibling. I yelled, and now everyone is upset."
+      },
+      "screens": {
+        "label": "Screen turned off",
+        "story": "I turned the screen off and they melted down. I need something to say right now."
+      }
+    }
+  },
   "flowA": {
     "greeting": {
       "morning": "Good morning",
@@ -177,7 +201,9 @@
       "howWereTheyFeeling": "How were they feeling?",
       "whoElseWasThere": "Who else was there?",
       "howUrgent": "How urgent is this?",
-      "getGuidance": "Get guidance"
+      "getGuidance": "Get guidance",
+      "addDetails": "Add details",
+      "skipDetails": "Skip details"
     }
   },
   "chips": {
@@ -263,7 +289,7 @@
   "kids": {
     "title": "Kids",
     "addChild": "Add a child",
-    "addFirstHint": "Add your child first. Then you can record or type what happened.",
+    "addFirstHint": "You can ask right now, even before a name. A name makes the next answer more specific.",
     "addAnotherUnlock": "Add another child — unlock",
     "editKid": "Edit kid",
     "namePlaceholder": "Child's name",

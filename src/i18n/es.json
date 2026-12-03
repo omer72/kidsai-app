@@ -29,7 +29,8 @@
     "restorePurchase": "Restaurar compra",
     "terms": "Términos",
     "privacy": "Privacidad",
-    "or": "o"
+    "or": "o",
+    "optional": "opcional"
   },
   "welcome": {
     "badge": "Creada por un padre, para padres",
@@ -138,6 +139,29 @@
       "freeLimit": "Ya usaste tus respuestas gratis. Elige un plan para continuar."
     }
   },
+  "firstQuestion": {
+    "title": "Empieza con un momento así",
+    "body": "Elige uno y recibe una respuesta ahora. El nombre puede esperar.",
+    "addName": "Añadir nombre",
+    "suggestions": {
+      "store": {
+        "label": "Berrinche en una tienda",
+        "story": "Mi peque se tiró al suelo en una tienda y empezó a gritar. Me quedé sin palabras."
+      },
+      "bedtime": {
+        "label": "Pelea a la hora de dormir",
+        "story": "La hora de dormir se volvió una pelea larga. Se levanta una y otra vez y se me acabó la paciencia."
+      },
+      "hitting": {
+        "label": "Pegó a un hermano",
+        "story": "Le pegó a su hermano. Grité, y ahora todos están alterados."
+      },
+      "screens": {
+        "label": "Apagué la pantalla",
+        "story": "Apagué la pantalla y vino el berrinche. Necesito algo que decir ahora."
+      }
+    }
+  },
   "flowA": {
     "greeting": {
       "morning": "Buenos días",
@@ -181,7 +205,9 @@
       "howWereTheyFeeling": "¿Cómo se sentía?",
       "whoElseWasThere": "¿Quién más estaba?",
       "howUrgent": "¿Qué tan urgente es?",
-      "getGuidance": "Obtener orientación"
+      "getGuidance": "Obtener orientación",
+      "addDetails": "Añadir detalles",
+      "skipDetails": "Saltar los detalles"
     }
   },
   "chips": {
@@ -267,7 +293,7 @@
   "kids": {
     "title": "Hijos",
     "addChild": "Añadir un hijo",
-    "addFirstHint": "Primero añade a tu hijo. Después podrás grabar o escribir lo que pasó.",
+    "addFirstHint": "Puedes preguntar ahora, incluso sin un nombre. El nombre hace la siguiente respuesta más concreta.",
     "addAnotherUnlock": "Añadir otro hijo — desbloquear",
     "editKid": "Editar hijo",
     "namePlaceholder": "Nombre del hijo",

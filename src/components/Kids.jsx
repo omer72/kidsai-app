@@ -161,7 +161,7 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
     const kid = newKid(form, kids.length);
     setKids([...kids, kid]);
     setForm(EMPTY_FORM); setAdding(false);
-    setIntakeId(kid.id);
+    // The intake stays optional. Home offers it after the first answer.
   };
 
   const startEdit = (k) => {

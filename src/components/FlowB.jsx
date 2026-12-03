@@ -9,8 +9,9 @@ import { cancelRecording, consumeRecordingEndReason, setRecordingEndedHandler, s
 import { nativeIosFromCapacitor, recordingFailureKey, recordingVerdict } from '../recordingGuard';
 import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { useHardwareBack } from '../backbutton';
+import { EMPTY_MOMENT_CONTEXT, SUGGESTED_QUESTIONS } from '../conversion';
 
-export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, ensureAccess, onAccessDenied }) {
+export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false }) {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -36,7 +37,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   useEffect(() => () => cancelRecording(), []);
 
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const canSubmit = kids.length > 0 && !transcribing && (story.trim() || hasRecording) && ctx.location && ctx.mood && ctx.urgency;
+  const canSubmit = !transcribing && (story.trim() || hasRecording);
 
   useHardwareBack(() => (recording || transcribing), 60); // don't interrupt capture
 
@@ -141,6 +142,28 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
         </div>
       </div>
 
+      {showSuggestions && (
+        <div data-suggested-questions style={{ marginBottom: 12 }}>
+          <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink }}>
+            {t('firstQuestion.title')}
+          </div>
+          <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.45, margin: '4px 0 10px' }}>
+            {t('firstQuestion.body')}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {SUGGESTED_QUESTIONS.map((question) => (
+              <Chip
+                key={question.id}
+                dense
+                onClick={() => onSubmit({ story: t(question.storyKey), ctx: { ...EMPTY_MOMENT_CONTEXT } })}
+              >
+                {t(question.labelKey)}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Card pad={18} style={{
         marginBottom: 12,
         background: recording ? tokens.primarySoft : tokens.surface,
@@ -153,7 +176,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
             onStop={handleMicStop}
             onCancel={handleMicCancel}
             size={76}
-            disabled={kids.length === 0 || transcribing}
+            disabled={transcribing}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{
@@ -186,7 +209,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
       </Card>
 
       <Card pad={16} style={{ marginBottom: 12 }}>
-        <Label hint="required">Where</Label>
+        <Label hint={t('common.optional')}>Where</Label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
           {LOCATIONS.map((o) => (
             <Chip key={o.id} dense active={ctx.location === o.id} onClick={() => setCtx({ ...ctx, location: o.id })}>
@@ -195,7 +218,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
           ))}
         </div>
 
-        <Label hint="required">Mood</Label>
+        <Label hint={t('common.optional')}>Mood</Label>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginBottom: 16 }}>
           {MOODS.map((o) => {
             const active = ctx.mood === o.id;
@@ -224,7 +247,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
           ))}
         </div>
 
-        <Label hint="required">Urgency</Label>
+        <Label hint={t('common.optional')}>Urgency</Label>
         <div style={{ display: 'flex', gap: 6 }}>
           {URGENCY.map((o) => {
             const active = ctx.urgency === o.id;

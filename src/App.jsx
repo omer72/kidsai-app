@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyTheme, applyFontSize, tokens, fs } from './theme';
-import { loadSettings, saveSettings, loadKids, saveKids, loadHistory, appendHistory, updateHistoryEntry, clearAll, loadDigestMeta, saveDigestMeta } from './storage';
+import { loadSettings, saveSettings, loadKids, saveKids, loadHistory, saveHistory, appendHistory, updateHistoryEntry, clearAll, loadDigestMeta, saveDigestMeta } from './storage';
 import { AccessError, getGuidance, hasApiKey } from './openai';
 import { normalizeGuidance } from './taxonomy';
 import { aggregateDigest, digestConfig, noteDigestOpened } from './digest';
@@ -31,6 +31,7 @@ import { INSET_TOP_MIN, isNativeApp } from './platform';
 import { useHardwareBack } from './backbutton';
 import { flushFunnel, initFunnel, markFunnel, setFunnelContext } from './funnel';
 import { captureAppLink, navigationForAppLink } from './appLinks';
+import { claimUnscopedMoments, firstChildName, showFirstQuestionPrompts } from './conversion';
 
 // Positive closes (Helped / Really helped) before the store review prompt.
 const REVIEW_AFTER_POSITIVE = 1;
@@ -63,7 +64,7 @@ function useViewport() {
 function MainApp({ settings, setSettings, kids, setKids, history, setHistory, setEntryFeedback, onClearData, fullscreen, billing, onBillingChange, digestMeta, setDigestMeta, appLinkSeq = 0 }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState('home');
-  const [firstKid, setFirstKid] = useState({ name: '', age: '' });
+  const [firstKidName, setFirstKidName] = useState('');
   const [activeKidId, setActiveKidId] = useState(kids[0]?.id || null);
   const [flowState, setFlowState] = useState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
   const [paywallOpen, setPaywallOpen] = useState(false);
@@ -242,21 +243,18 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   };
 
 
-  // First kid from the home screen: name and age (what the guidance needs) are enough to start. The intake
-  // questionnaire stays optional, under Kids > edit.
-  const firstKidInput = {
-    padding: 12, borderRadius: 10, border: `1px solid ${tokens.line}`,
-    fontFamily: tokens.sans, fontSize: fs(15), outline: 'none',
-    background: tokens.surface, color: tokens.ink, width: '100%', boxSizing: 'border-box',
-  };
-  const firstKidReady = !!firstKid.name.trim() && firstKid.age !== '';
+  // A name is optional and can wait until after the first answer. Age and the
+  // intake stay on the kid profile.
+  const namedChild = firstChildName(firstKidName);
   const addFirstKid = () => {
-    if (!firstKidReady) return;
-    const kid = { ...newKid({ ...EMPTY_FORM, name: firstKid.name }, 0), age: Number(firstKid.age) };
+    if (!namedChild) return;
+    const kid = newKid({ ...EMPTY_FORM, name: namedChild }, 0);
     setKids([kid]);
     markFunnel('child_added');
+    const claimed = claimUnscopedMoments(history, kid.id);
+    if (claimed !== history) setHistory(saveHistory(claimed));
     setActiveKidId(kid.id);
-    setFirstKid({ name: '', age: '' });
+    setFirstKidName('');
   };
 
   const goFollowup = () => setFlowState((s) => ({ ...s, stage: 'followup' }));
@@ -347,27 +345,21 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             </div>
           )}
           {kids.length === 0 && (
-            // The compose controls are disabled without a kid: say why, and
-            // give the way out (App Review 2.1(a): "no further action").
+            // Name is a shortcut, not a gate. The mic and the suggested
+            // questions work without it (App Review 2.1(a): there is a way on).
             <div data-add-kid-first style={{ padding: '12px 20px 0' }}>
               <div style={{ fontFamily: tokens.sans, fontSize: fs(14), color: tokens.ink2, marginBottom: 10 }}>{t('kids.addFirstHint')}</div>
-              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', gap: 8 }}>
                 <input
-                  value={firstKid.name} onChange={(e) => setFirstKid({ ...firstKid, name: e.target.value })}
+                  value={firstKidName} onChange={(e) => setFirstKidName(e.target.value)}
                   placeholder={t('kids.namePlaceholder')}
-                  style={firstKidInput}
+                  style={{
+                    padding: 12, borderRadius: 10, border: `1px solid ${tokens.line}`,
+                    fontFamily: tokens.sans, fontSize: fs(15), outline: 'none',
+                    background: tokens.surface, color: tokens.ink, flex: 1, minWidth: 0, boxSizing: 'border-box',
+                  }}
                 />
-                <select
-                  value={firstKid.age} onChange={(e) => setFirstKid({ ...firstKid, age: e.target.value })}
-                  style={{ ...firstKidInput, height: 45, color: firstKid.age === '' ? tokens.ink3 : tokens.ink }}
-                >
-                  <option value="" disabled>{t('intake.q.age.otherPlaceholder')}</option>
-                  {/* 0 = under 1, 13 = 13 or older; same labels as the intake. */}
-                  {['under1', ...Array.from({ length: 12 }, (_, n) => String(n + 1)), 'older'].map((id, n) => (
-                    <option key={id} value={n}>{t(`intake.q.age.${id}`)}</option>
-                  ))}
-                </select>
-                <PrimaryButton full disabled={!firstKidReady}>{t('kids.addChild')}</PrimaryButton>
+                <PrimaryButton disabled={!namedChild}>{t('firstQuestion.addName')}</PrimaryButton>
               </form>
             </div>
           )}
@@ -381,6 +373,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           ensureConsent={ensureConsent}
           ensureAccess={ensureAccess}
           onAccessDenied={accessDenied}
+          showSuggestions={showFirstQuestionPrompts({ history, kidId: activeKid?.id })}
         />
         </>
       );
@@ -397,7 +390,9 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       if (firstKidAdded) {
         markFunnel('child_added');
         setActiveKidId(next[0].id);
-        setFirstKidPending(true);
+        const claimed = claimUnscopedMoments(history, next[0].id);
+        if (claimed !== history) setHistory(saveHistory(claimed));
+        setTab('home');
       }
     };
     content = (
