@@ -172,7 +172,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const h = new Date().getHours();
     const greeting = h < 12 ? t('flowA.greeting.morning') : h < 18 ? t('flowA.greeting.afternoon') : t('flowA.greeting.evening');
     const activeKidObj = kids.find((k) => k.id === activeKid) || kids[0];
-    const micSize = tier === 'short' ? 84 : tier === 'compact' ? 128 : 156;
+    // Suggested questions take the space the large mic used. A smaller mic
+    // stays above the tab bar instead of sliding under it.
+    const micSize = showSuggestions ? 96 : (tier === 'short' ? 84 : tier === 'compact' ? 128 : 156);
     return (
       <div style={{ padding: tight ? '8px 22px 128px' : '14px 22px 140px', minHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
         <div style={{ marginBottom: tight ? 8 : 16 }}>
@@ -328,7 +330,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
         )}
 
         <Card style={{
-          marginBottom: 'auto',
+          marginBottom: showSuggestions ? 12 : 'auto',
           background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
           borderColor: stage === 'recording' ? 'transparent' : tokens.line,
           transition: 'all .3s',
@@ -355,7 +357,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
                 ? t('flowA.promptTranscribing')
                 : t('flowA.promptIdle')}
           </div>
-          {tier !== 'short' && (
+          {tier !== 'short' && !showSuggestions && (
             <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
               <LiveWaveform active={stage === 'recording'} bars={32}/>
             </div>
@@ -371,7 +373,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           )}
         </Card>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: tier === 'short' ? 4 : tight ? 12 : 32 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: showSuggestions ? 4 : tier === 'short' ? 4 : tight ? 12 : 32 }}>
           <MicButton
             recording={stage === 'recording'}
             onStart={handleMicStart}
