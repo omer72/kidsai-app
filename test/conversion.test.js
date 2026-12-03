@@ -56,7 +56,7 @@ test('the free-answer reminder is counted when the card renders', () => {
   const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const card = readFileSync(new URL('../src/components/ConversionCards.jsx', import.meta.url), 'utf8');
   assert.equal(app.includes("markFunnel('free_reminder_shown')"), false);
-  assert.match(card, /function FreeReminderCard[\s\S]*markFunnel\('free_reminder_shown'\)/);
+  assert.match(card, /function FreeReminderCard[\s\S]*IntersectionObserver[\s\S]*markFunnel\('free_reminder_shown'\)/);
 });
 
 test('the free-answer reminder is only when one remains', () => {

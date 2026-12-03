@@ -1,18 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
 import { PrimaryButton } from './primitives';
 import { markFunnel } from '../funnel';
 
-// Sits in the scrolling compose header, so the title and body wrap in
-// full. The mic stays pinned below that scroller. The funnel step fires
-// here, when this card is actually on screen.
+// The funnel step fires when the card is actually on screen, once. markFunnel
+// itself is also once per install.
 export function FreeReminderCard({ onDismiss }) {
   const { t } = useTranslation();
-  useEffect(() => { markFunnel('free_reminder_shown'); }, []);
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== 'function') {
+      markFunnel('free_reminder_shown');
+      return undefined;
+    }
+    let sent = false;
+    const observer = new IntersectionObserver((entries) => {
+      if (sent) return;
+      if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
+        sent = true;
+        markFunnel('free_reminder_shown');
+        observer.disconnect();
+      }
+    }, { threshold: [0.5] });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div data-free-reminder role="status" style={{
+    <div ref={ref} data-free-reminder role="status" style={{
       display: 'flex', alignItems: 'center', gap: 8,
       padding: '6px 10px', borderRadius: 12,
       background: tokens.surface, border: `1px solid ${tokens.line}`,

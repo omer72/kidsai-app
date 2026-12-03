@@ -79,6 +79,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   const [trialHolding, setTrialHolding] = useState(false);
   const appliedLink = useRef(0);
   const scrollRef = useRef(null);
+  const [composeBar, setComposeBar] = useState(null);
   const onKidsEditing = useCallback((editing) => setKidsEditing(!!editing), []);
 
   // Cold launch only. A link while the app is open does not bump appLinkSeq,
@@ -355,6 +356,16 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
         : null;
       const composeHeader = (
         <>
+          {showFreeReminder ? (
+            <div style={{ padding: '6px 0 0' }}>
+              <FreeReminderCard onDismiss={dismissFreeReminder}/>
+            </div>
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
+            <div data-free-left style={{
+              padding: '8px 0 0', textAlign: 'center',
+              fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
+            }}>{t('free.left', { count: freeRemaining })}</div>
+          ))}
           {digest.enabled && activeKid && digestAgg && (
             <div style={{ padding: '8px 0 0', maxWidth: '100%' }}>
               <DigestBanner
@@ -370,16 +381,6 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               />
             </div>
           )}
-          {showFreeReminder ? (
-            <div style={{ padding: '6px 0 0' }}>
-              <FreeReminderCard onDismiss={dismissFreeReminder}/>
-            </div>
-          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
-            <div data-free-left style={{
-              padding: '8px 0 0', textAlign: 'center',
-              fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
-            }}>{t('free.left', { count: freeRemaining })}</div>
-          ))}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
             <div data-intake-prompt style={{
               margin: '12px 0 0', padding: 16, borderRadius: 18,
@@ -423,8 +424,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
         </>
       );
       content = (
-        <div data-compose style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <FlowComponent
+        <FlowComponent
           key={settings.flow}
           kids={visibleKids}
           activeKid={activeKidId}
@@ -436,8 +436,8 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           onAccessDenied={accessDenied}
           showSuggestions={showFirstQuestionPrompts({ history, kidId: activeKid?.id })}
           header={composeHeader}
+          composeBar={composeBar}
         />
-        </div>
       );
     }
   } else if (tab === 'history') {
@@ -521,7 +521,8 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       fontFamily: tokens.sans, color: tokens.ink,
     }}>
       {topBar}
-      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>{content}</div>
+      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
+      <div ref={setComposeBar} data-compose-bar />
       <TabBar current={tab} onChange={(next) => { setDigestOpen(false); setIntakeKidId(null); setTab(next); }}/>
       {paywallOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 100, background: tokens.bg }}>
