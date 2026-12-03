@@ -71,6 +71,9 @@
     "headline1": "Todo Kidsit AI,",
     "headline2": "al alcance de tu mano.",
     "subhead": "Cancela cuando quieras. Prueba gratis de {{trial}}. Sin sorpresas en el cobro.",
+    "subheadNoTrial": "Cancela cuando quieras en la tienda. Sin sorpresas en el cobro.",
+    "productsUnavailable": "Las suscripciones no se cargaron desde la tienda. Revisa la conexión e inténtalo de nuevo.",
+    "priceUnavailable": "El precio aparece cuando la tienda termina de cargar.",
     "trialDefault": "7 días",
     "trialPeriod": {
       "day_one": "1 día",
@@ -138,6 +141,12 @@
     "notice": {
       "freeLimit": "Ya usaste tus respuestas gratis. Elige un plan para continuar."
     }
+  },
+  "trialOffer": {
+    "title": "Esa respuesta ya es tuya",
+    "body": "La prueba gratis se abre en la tienda, y hoy no se cobra. Puedes cerrar esto y seguir con las respuestas gratis.",
+    "cta": "Ver la prueba gratis",
+    "dismiss": "Ahora no"
   },
   "firstQuestion": {
     "title": "Empieza con un momento así",

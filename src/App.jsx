@@ -26,12 +26,13 @@ import { SettingsScreen } from './components/Settings';
 import { SubscriptionScreen } from './components/TrialScreens';
 import { AIConsentModal } from './components/AIConsent';
 import { DigestBanner, DigestScreen } from './components/Digest';
+import { TrialOfferCard } from './components/ConversionCards';
 
 import { INSET_TOP_MIN, isNativeApp } from './platform';
 import { useHardwareBack } from './backbutton';
 import { flushFunnel, initFunnel, markFunnel, setFunnelContext } from './funnel';
 import { captureAppLink, navigationForAppLink } from './appLinks';
-import { claimUnscopedMoments, firstChildName, showFirstQuestionPrompts } from './conversion';
+import { claimUnscopedMoments, firstChildName, showFirstQuestionPrompts, trialOfferDue, trialOfferVisible } from './conversion';
 
 // Positive closes (Helped / Really helped) before the store review prompt.
 const REVIEW_AFTER_POSITIVE = 1;
@@ -75,6 +76,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   const [consentRequest, setConsentRequest] = useState(null); // resolver for an in-flight consent ask
   const [digestOpen, setDigestOpen] = useState(false);
   const [kidsEditing, setKidsEditing] = useState(false);
+  const [trialHolding, setTrialHolding] = useState(false);
   const appliedLink = useRef(0);
   const onKidsEditing = useCallback((editing) => setKidsEditing(!!editing), []);
 
@@ -106,6 +108,43 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   }, [entitled, activeKidId, visibleKids]);
 
   const activeKid = useMemo(() => visibleKids.find((k) => k.id === activeKidId) || visibleKids[0], [visibleKids, activeKidId]);
+
+  const trialDue = trialOfferDue({
+    entitled,
+    status: settings.trialOffer,
+    introPaywallShown: !!settings.introPaywallShown,
+    stage: flowState.stage,
+    hasResponse: !!flowState.response,
+    hasError: !!flowState.error,
+  });
+  useEffect(() => {
+    if (!trialDue) return;
+    setTrialHolding(true);
+    markFunnel('trial_offer_shown');
+    setSettings((prev) => (prev.trialOffer ? prev : { ...prev, trialOffer: 'shown' }));
+  }, [trialDue]);
+  useEffect(() => {
+    if (flowState.stage !== 'response') setTrialHolding(false);
+  }, [flowState.stage]);
+  const trialVisible = trialOfferVisible({
+    entitled,
+    status: settings.trialOffer,
+    stage: flowState.stage,
+    hasResponse: !!flowState.response,
+    hasError: !!flowState.error,
+    holding: trialHolding,
+  });
+  const dismissTrialOffer = () => {
+    setTrialHolding(false);
+    setSettings((prev) => ({ ...prev, trialOffer: 'dismissed' }));
+    markFunnel('trial_offer_dismissed');
+  };
+  const acceptTrialOffer = () => {
+    setTrialHolding(false);
+    setSettings((prev) => ({ ...prev, trialOffer: 'accepted' }));
+    markFunnel('trial_offer_accepted');
+    openPaywall('first_moment');
+  };
   const FlowComponent = settings.flow === 'B' ? FlowB : FlowA;
 
   // Apple Review 5.1.2(i) — require explicit consent before any data leaves
@@ -222,22 +261,21 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       const positive = rating === 'better' || rating === 'great';
       const reviewUses = (settings.reviewUses || 0) + (positive ? 1 : 0);
       const native = !!(window.Capacitor?.isNativePlatform?.());
-      // The first paywall now comes after the first finished moment, not
-      // before the app has shown anything. Once per install, never for a
-      // subscriber, and never stacked on the review prompt: when both are
-      // due the paywall goes first and the review waits for a later save.
-      const showIntroPaywall = !entitled && !settings.introPaywallShown;
-      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native && !showIntroPaywall;
-      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk || showIntroPaywall) {
+      // The hard paywall stays on the free-answer limit, another child, and
+      // Settings. The trial offer on this answer is separate and already
+      // done by the time the moment closes, so a store review can ask now.
+      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native;
+      const leaveTrial = settings.trialOffer === 'shown';
+      if (leaveTrial) markFunnel('trial_offer_dismissed');
+      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk || leaveTrial) {
         setSettings((prev) => ({
           ...prev,
           reviewUses,
           askedForReview: prev.askedForReview || shouldAsk,
-          introPaywallShown: prev.introPaywallShown || showIntroPaywall,
+          trialOffer: prev.trialOffer === 'shown' ? 'dismissed' : prev.trialOffer,
         }));
       }
       if (shouldAsk) InAppReview.requestReview().catch(() => {});
-      if (showIntroPaywall) openPaywall('first_moment');
     }
     setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
   };
@@ -275,6 +313,9 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             ...s,
             response: s.response ? { ...s.response, situation } : s.response,
           }))}
+          offer={trialVisible ? (
+            <TrialOfferCard onAccept={acceptTrialOffer} onDismiss={dismissTrialOffer}/>
+          ) : null}
         />
       );
     } else if (flowState.stage === 'followup') {
@@ -637,8 +678,8 @@ export function App() {
       />
     );
   } else if (phase === 'onboarding') {
-    // No paywall here: the first one comes after the first finished moment
-    // (closeMoment in MainApp), once the parent has seen a real answer.
+    // No paywall here. A trial card appears on the first good answer, and the
+    // hard paywall waits until the free answers are used up.
     inner = <OnboardingScreen onDone={() => (settings.aiConsent ? finishOnboarding() : setPhase('consent'))} fullscreen={fullscreen}/>;
   } else if (phase === 'consent') {
     inner = (

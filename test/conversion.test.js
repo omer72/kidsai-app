@@ -7,6 +7,8 @@ import {
   claimUnscopedMoments,
   firstChildName,
   showFirstQuestionPrompts,
+  trialOfferDue,
+  trialOfferVisible,
 } from '../src/conversion.js';
 
 function locale(name) {
@@ -47,6 +49,21 @@ test('prompts show until this child has a moment', () => {
   assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'b' }], kidId: 'a' }), true);
   assert.equal(showFirstQuestionPrompts({ history: [{ kidId: 'a' }], kidId: 'a' }), false);
   assert.equal(showFirstQuestionPrompts({}), true);
+});
+
+test('the trial offer shows on the first good answer and stays off the hard gate', () => {
+  const answer = { entitled: false, status: undefined, stage: 'response', hasResponse: true, hasError: false };
+  assert.equal(trialOfferDue(answer), true);
+  assert.equal(trialOfferDue({ ...answer, hasError: true }), false);
+  assert.equal(trialOfferDue({ ...answer, entitled: true }), false);
+  assert.equal(trialOfferDue({ ...answer, stage: 'compose' }), false);
+  assert.equal(trialOfferDue({ ...answer, status: 'shown' }), false);
+  assert.equal(trialOfferDue({ ...answer, status: 'dismissed' }), false);
+  assert.equal(trialOfferDue({ ...answer, introPaywallShown: true }), false);
+  assert.equal(trialOfferVisible({ ...answer, holding: true, status: 'shown' }), true);
+  assert.equal(trialOfferVisible({ ...answer, holding: false, status: 'shown' }), false);
+  assert.equal(trialOfferVisible({ ...answer, holding: true, status: 'accepted' }), false);
+  assert.equal(trialOfferVisible({ ...answer, holding: true, status: 'dismissed' }), false);
 });
 
 test('the first name claims moments that were asked without a profile', () => {

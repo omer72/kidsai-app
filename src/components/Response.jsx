@@ -5,7 +5,7 @@ import { Icon } from './Icons';
 import { PrimaryButton } from './primitives';
 import { SituationPicker } from './Digest';
 
-export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSituation }) {
+export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSituation, offer = null }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState(false);
   const [whyOpen, setWhyOpen] = useState(false);
@@ -62,6 +62,8 @@ export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSit
           {response.summary}
         </div>
       </div>
+
+      {offer}
 
       {onSituation && (
         <div style={{ marginBottom: 12 }}>

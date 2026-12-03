@@ -30,6 +30,29 @@ export function showFirstQuestionPrompts({ history, kidId } = {}) {
   return !rows.some((entry) => entry && entry.kidId === kidId);
 }
 
+// The soft trial offer is for the first successful answer. It is not the
+// hard paywall: dismissing it leaves the remaining free answers usable.
+export function trialOfferDue({ entitled, status, stage, hasResponse, hasError, introPaywallShown }) {
+  if (entitled || introPaywallShown) return false;
+  if (status === 'shown' || status === 'dismissed' || status === 'accepted') return false;
+  if (stage !== 'response' || !hasResponse || hasError) return false;
+  return true;
+}
+
+export function trialOfferVisible({ entitled, status, stage, hasResponse, hasError, holding }) {
+  if (!holding || entitled) return false;
+  if (status === 'dismissed' || status === 'accepted') return false;
+  if (stage !== 'response' || !hasResponse || hasError) return false;
+  return true;
+}
+
+// One free answer left is the reminder. Zero is the hard paywall, and a
+// null count (subscriber, or the server has not reported yet) stays quiet.
+export function freeReminderDue({ entitled, freeRemaining, status }) {
+  if (entitled || status === 'dismissed') return false;
+  return freeRemaining === 1;
+}
+
 // Moments asked before a profile existed have no kidId. The first name claims
 // them so they show up under that child.
 export function claimUnscopedMoments(history, kidId) {

@@ -24,20 +24,30 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
     if (!billingAvailable()) { setPackagesLoaded(true); return; }
     let mounted = true;
     getOfferings()
-      .then((pkgs) => { if (mounted) { setPackages(pkgs); setPackagesLoaded(true); } })
-      .catch((err) => { if (mounted) { setError(err?.message || 'Could not load offers.'); setPackagesLoaded(true); } });
+      .then((pkgs) => {
+        if (!mounted) return;
+        setPackages(pkgs);
+        setPackagesLoaded(true);
+        if (!pkgs?.monthly && !pkgs?.yearly) setError(t('paywall.productsUnavailable'));
+      })
+      .catch((err) => { if (mounted) { setError(err?.message || t('paywall.productsUnavailable')); setPackagesLoaded(true); } });
     return () => { mounted = false; };
   }, [isTrialStart]);
 
   const monthlyPkg = packages.monthly;
   const yearlyPkg = packages.yearly;
   const selectedPkg = plan === 'yearly' ? yearlyPkg : monthlyPkg;
-  const yearlyPrice = priceString(yearlyPkg) || '$59.99';
-  const monthlyPrice = priceString(monthlyPkg) || '$9.99';
+  // Web preview has no store products, so it shows the published prices.
+  // A store build never invents a price when the product failed to load.
+  const yearlyPrice = priceString(yearlyPkg) || (billingAvailable() ? '' : '$59.99');
+  const monthlyPrice = priceString(monthlyPkg) || (billingAvailable() ? '' : '$9.99');
   const introPeriod = introOfferPeriod(yearlyPkg) || introOfferPeriod(monthlyPkg);
+  const storeProductsKnown = billingAvailable() && packagesLoaded && !!(yearlyPkg || monthlyPkg);
   const trial = introPeriod
     ? t(`paywall.trialPeriod.${introPeriod.unit}`, { count: introPeriod.n, defaultValue: t('paywall.trialDefault') })
-    : t('paywall.trialDefault');
+    : storeProductsKnown
+      ? null
+      : t('paywall.trialDefault');
 
   const handlePurchase = async (which) => {
     setError('');
@@ -104,7 +114,9 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
   // below the top bar while the fine print stays on screen.
   const dense = viewportH <= 720;
   const snug = !dense && viewportH <= 890;
-  const pricePair = t('paywall.pricePair', { yearly: yearlyPrice, monthly: monthlyPrice });
+  const pricePair = yearlyPrice && monthlyPrice
+    ? t('paywall.pricePair', { yearly: yearlyPrice, monthly: monthlyPrice })
+    : t('paywall.priceUnavailable');
 
   const handleRestore = async () => {
     setError('');
@@ -207,7 +219,7 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
           fontFamily: tokens.sans, fontSize: fs(dense || snug ? 13 : 14), color: tokens.ink2, textAlign: 'center',
           maxWidth: 300, margin: dense ? '0 auto 8px' : snug ? '0 auto 10px' : '0 auto 16px', lineHeight: 1.35,
         }}>
-          {t('paywall.subhead', { trial })}
+          {trial ? t('paywall.subhead', { trial }) : t('paywall.subheadNoTrial')}
         </div>
 
         <div style={{
@@ -267,7 +279,11 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
                 <div style={{ fontFamily: tokens.sans, fontSize: fs(13), opacity: 0.85, lineHeight: 1.35 }}>
                   {(billingAvailable() && !packagesLoaded)
                     ? t('common.working')
-                    : t('paywall.trialThenYearly', { price: yearlyPrice })}
+                    : (billingAvailable() && !yearlyPkg)
+                      ? t('paywall.priceUnavailable')
+                      : yearlyHasTrial
+                        ? t('paywall.trialThenYearly', { price: yearlyPrice })
+                        : t('paywall.billedYearly', { price: yearlyPrice })}
                 </div>
               </div>
               <Icon.ArrowRight s={18} c="#fff"/>
@@ -293,7 +309,11 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
                 <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35 }}>
                   {!packagesLoaded
                     ? t('common.working')
-                    : t('paywall.trialThenMonthly', { price: monthlyPrice })}
+                    : (billingAvailable() && !monthlyPkg)
+                      ? t('paywall.priceUnavailable')
+                      : monthlyHasTrial
+                        ? t('paywall.trialThenMonthly', { price: monthlyPrice })
+                        : t('paywall.billedMonthly', { price: monthlyPrice })}
                 </div>
               </div>
               <Icon.ArrowRight s={18} c={tokens.ink2}/>
