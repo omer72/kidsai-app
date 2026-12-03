@@ -356,16 +356,6 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
         : null;
       const composeHeader = (
         <>
-          {showFreeReminder ? (
-            <div style={{ padding: '6px 0 0' }}>
-              <FreeReminderCard onDismiss={dismissFreeReminder}/>
-            </div>
-          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
-            <div data-free-left style={{
-              padding: '8px 0 0', textAlign: 'center',
-              fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
-            }}>{t('free.left', { count: freeRemaining })}</div>
-          ))}
           {digest.enabled && activeKid && digestAgg && (
             <div style={{ padding: '8px 0 0', maxWidth: '100%' }}>
               <DigestBanner
@@ -381,6 +371,16 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               />
             </div>
           )}
+          {showFreeReminder ? (
+            <div style={{ padding: '6px 0 0' }}>
+              <FreeReminderCard onDismiss={dismissFreeReminder}/>
+            </div>
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
+            <div data-free-left style={{
+              padding: '8px 0 0', textAlign: 'center',
+              fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
+            }}>{t('free.left', { count: freeRemaining })}</div>
+          ))}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
             <div data-intake-prompt style={{
               margin: '12px 0 0', padding: 16, borderRadius: 18,

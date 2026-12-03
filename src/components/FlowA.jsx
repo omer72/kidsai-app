@@ -215,76 +215,6 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         </div>
 
-        {!promptFirst && <div data-prompt-card>
-        <Card style={{
-          marginBottom: 12,
-          background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
-          borderColor: stage === 'recording' ? 'transparent' : tokens.line,
-          transition: 'all .3s',
-        }}>
-          <div style={{
-            fontFamily: tokens.sans, fontSize: fs(11), fontWeight: 700,
-            color: stage === 'recording' ? tokens.primaryInk : tokens.ink3,
-            letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 8,
-            display: 'flex', alignItems: 'center', gap: 6,
-          }}>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              width: 16, height: 16, borderRadius: 16,
-              background: stage === 'recording' ? tokens.primary : tokens.ink,
-              color: '#fff',
-              fontFamily: tokens.sans, fontSize: fs(10), fontWeight: 700,
-            }}>2</span>
-            {stage === 'recording' ? t('flowA.step2Listening') : stage === 'transcribing' ? t('flowA.step2Transcribing') : t('flowA.step2HoldToSpeak')}
-          </div>
-          <div style={{ fontFamily: tokens.serif, fontSize: fs(19), lineHeight: 1.4, color: tokens.ink, letterSpacing: -0.1 }}>
-            {stage === 'recording'
-              ? t('flowA.promptRecording')
-              : stage === 'transcribing'
-                ? t('flowA.promptTranscribing')
-                : t('flowA.promptIdle')}
-          </div>
-          {tier === 'regular' && (
-            <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
-              <LiveWaveform active={stage === 'recording'} bars={32}/>
-            </div>
-          )}
-          {stage === 'recording' && (
-            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ width: 8, height: 8, borderRadius: 8, background: tokens.danger, animation: 'pg-pulse 1s infinite' }}/>
-              <div style={{ fontFamily: tokens.mono, fontSize: fs(13), color: tokens.ink2, fontWeight: 500 }}>{fmt(elapsed)}</div>
-            </div>
-          )}
-          {recError && (
-            <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
-          )}
-        </Card>
-        </div>}
-
-        {promptFirst && (
-          <div data-suggested-questions style={{ marginBottom: 8 }}>
-            <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink, letterSpacing: -0.2 }}>
-              {t('firstQuestion.title')}
-            </div>
-            <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
-              {t('firstQuestion.body')}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {SUGGESTED_QUESTIONS.map((question) => (
-                <Chip
-                  key={question.id}
-                  dense
-                  onClick={() => onSubmit({ story: t(question.storyKey), ctx: { ...EMPTY_MOMENT_CONTEXT } })}
-                >
-                  {t(question.labelKey)}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {header}
-
         {kids.length > 0 && (
           <div style={{ marginBottom: tight ? 10 : 18 }}>
             <div style={{
@@ -407,6 +337,76 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         )}
 
+        {promptFirst && (
+          <div data-suggested-questions style={{ marginBottom: 8 }}>
+            <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink, letterSpacing: -0.2 }}>
+              {t('firstQuestion.title')}
+            </div>
+            <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
+              {t('firstQuestion.body')}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {SUGGESTED_QUESTIONS.map((question) => (
+                <Chip
+                  key={question.id}
+                  dense
+                  onClick={() => onSubmit({ story: t(question.storyKey), ctx: { ...EMPTY_MOMENT_CONTEXT } })}
+                >
+                  {t(question.labelKey)}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {header}
+
+        {!promptFirst && <div data-prompt-card>
+        <Card style={{
+          marginBottom: 12,
+          background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
+          borderColor: stage === 'recording' ? 'transparent' : tokens.line,
+          transition: 'all .3s',
+        }}>
+          <div style={{
+            fontFamily: tokens.sans, fontSize: fs(11), fontWeight: 700,
+            color: stage === 'recording' ? tokens.primaryInk : tokens.ink3,
+            letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 8,
+            display: 'flex', alignItems: 'center', gap: 6,
+          }}>
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              width: 16, height: 16, borderRadius: 16,
+              background: stage === 'recording' ? tokens.primary : tokens.ink,
+              color: '#fff',
+              fontFamily: tokens.sans, fontSize: fs(10), fontWeight: 700,
+            }}>2</span>
+            {stage === 'recording' ? t('flowA.step2Listening') : stage === 'transcribing' ? t('flowA.step2Transcribing') : t('flowA.step2HoldToSpeak')}
+          </div>
+          <div style={{ fontFamily: tokens.serif, fontSize: fs(19), lineHeight: 1.4, color: tokens.ink, letterSpacing: -0.1 }}>
+            {stage === 'recording'
+              ? t('flowA.promptRecording')
+              : stage === 'transcribing'
+                ? t('flowA.promptTranscribing')
+                : t('flowA.promptIdle')}
+          </div>
+          {tier === 'regular' && (
+            <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
+              <LiveWaveform active={stage === 'recording'} bars={32}/>
+            </div>
+          )}
+          {stage === 'recording' && (
+            <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ width: 8, height: 8, borderRadius: 8, background: tokens.danger, animation: 'pg-pulse 1s infinite' }}/>
+              <div style={{ fontFamily: tokens.mono, fontSize: fs(13), color: tokens.ink2, fontWeight: 500 }}>{fmt(elapsed)}</div>
+            </div>
+          )}
+          {recError && (
+            <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
+          )}
+        </Card>
+        </div>}
+
         {composeBar ? createPortal(mic, composeBar) : null}
       </div>
     );
@@ -415,6 +415,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   if (stage === 'recorded') {
     return (
       <div style={{ padding: '14px 22px 24px' }}>
+        {header}
         <div style={{
           fontFamily: tokens.sans, fontSize: fs(12), fontWeight: 600,
           color: tokens.ink3, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 10,
@@ -443,6 +444,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           }}
         />
 
+        <div data-story-actions>
         <div style={{ display: 'flex', gap: 10 }}>
           <GhostButton onClick={() => { setStage('idle'); setElapsed(0); setStory(''); setRecError(''); }} style={{ flex: 1, justifyContent: 'center' }}>
             {t('common.startOver')}
@@ -460,7 +462,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
         >
           {t('flowA.context.getGuidance')} <Icon.ArrowRight s={16} c={story.trim() ? '#fff' : tokens.ink3}/>
         </PrimaryButton>
-        {header}
+        </div>
 
         <ConfirmDialog
           open={thinNudgeOpen}

@@ -52,6 +52,36 @@ test('prompts show until this child has a moment', () => {
   assert.equal(showFirstQuestionPrompts({}), true);
 });
 
+test('home content keeps the child picker ahead of the prompt', () => {
+  const flow = readFileSync(new URL('../src/components/FlowA.jsx', import.meta.url), 'utf8');
+  const idleStart = flow.indexOf("if (stage === 'idle' || stage === 'recording'");
+  const recordedStart = flow.indexOf("if (stage === 'recorded') {\n    return (");
+  const contextStart = flow.indexOf("if (stage === 'context') {\n    const steps");
+  const idle = flow.slice(idleStart, recordedStart);
+  const kid = idle.indexOf('kids.length > 0');
+  const suggestions = idle.indexOf('data-suggested-questions');
+  const header = idle.indexOf('{header}');
+  const prompt = idle.indexOf('data-prompt-card');
+  assert.ok(kid > 0 && kid < suggestions, 'child picker before suggestions');
+  assert.ok(suggestions < header, 'suggestions before the digest and reminder');
+  assert.ok(header < prompt, '① this moment is about before ② hold to speak');
+
+  const recorded = flow.slice(recordedStart, contextStart);
+  assert.ok(recorded.indexOf('{header}') < recorded.indexOf("t('flowA.yourStory')"), 'reminder and intake stay above the typed story');
+  assert.ok(recorded.indexOf('data-story-actions') < recorded.indexOf("t('flowA.context.getGuidance')"));
+  assert.ok(recorded.lastIndexOf('{header}') < recorded.indexOf("t('flowA.context.getGuidance')"));
+
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const composeStart = app.indexOf('const composeHeader');
+  const composeEnd = app.indexOf('content = (', composeStart);
+  const compose = app.slice(composeStart, composeEnd);
+  assert.ok(compose.indexOf('digest.enabled') < compose.indexOf('showFreeReminder'), 'digest banner before the free reminder');
+
+  const keyboard = readFileSync(new URL('../src/keyboard.js', import.meta.url), 'utf8');
+  assert.match(keyboard, /scroller\.getBoundingClientRect\(\)\.bottom/);
+  assert.match(keyboard, /data-story-actions/);
+});
+
 test('the free-answer reminder is counted when the card renders', () => {
   const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const card = readFileSync(new URL('../src/components/ConversionCards.jsx', import.meta.url), 'utf8');

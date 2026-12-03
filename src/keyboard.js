@@ -6,10 +6,22 @@
 const isEditable = (el) =>
   !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
-function keyboardOverlap() {
+// How much of the scroller sits under the keyboard. Measured from the
+// scroller's own bottom, not the viewport bottom, so a resized webview
+// does not treat the tab bar as visible room.
+function keyboardOverlap(scroller) {
   const vv = window.visualViewport;
-  if (!vv) return 0;
-  return Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  if (!vv || !scroller) return 0;
+  const viewportBottom = vv.offsetTop + vv.height;
+  const scrollerBottom = scroller.getBoundingClientRect().bottom;
+  return Math.max(0, Math.round(scrollerBottom - viewportBottom));
+}
+
+function visibleBottom(scroller) {
+  const vv = window.visualViewport;
+  const viewportBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  if (!scroller) return viewportBottom - 12;
+  return Math.min(scroller.getBoundingClientRect().bottom, viewportBottom) - 8;
 }
 
 export function initKeyboardGuard() {
@@ -19,17 +31,20 @@ export function initKeyboardGuard() {
     const el = active;
     const scroller = document.querySelector('[data-kb-scroll]');
     if (!el || !isEditable(document.activeElement)) return;
-    const covered = keyboardOverlap();
+    const covered = keyboardOverlap(scroller);
     if (scroller) scroller.style.paddingBottom = covered > 0 ? `${covered + 12}px` : '';
-    const vv = window.visualViewport;
-    const visibleBottom = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
-    const rect = el.getBoundingClientRect();
+    // On the typed story, the button row has to clear the keyboard too,
+    // not only the textarea that holds the focus.
+    const actions = el.tagName === 'TEXTAREA' ? el.parentElement?.querySelector('[data-story-actions]') : null;
+    const target = actions || el;
+    const limit = visibleBottom(scroller);
+    const rect = target.getBoundingClientRect();
     const host = scroller || document.scrollingElement;
     if (!host) {
-      el.scrollIntoView({ block: 'center' });
+      target.scrollIntoView({ block: 'nearest' });
       return;
     }
-    if (rect.bottom > visibleBottom) host.scrollTop += rect.bottom - visibleBottom + 12;
+    if (rect.bottom > limit) host.scrollTop += rect.bottom - limit + 12;
     else if (rect.top < 72) host.scrollTop += rect.top - 72;
   };
 
