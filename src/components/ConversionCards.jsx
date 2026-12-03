@@ -1,46 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
 import { PrimaryButton } from './primitives';
 import { markFunnel } from '../funnel';
 
-// One line in the compose header. It replaces the free-answer count and
-// does not add a block tall enough to push the mic under the tab bar.
-// The funnel step fires here, when this card is actually on screen.
-function useShortPhone() {
-  const read = () => typeof window !== 'undefined' && window.innerHeight <= 700;
-  const [short, setShort] = useState(read);
-  useEffect(() => {
-    const onResize = () => setShort(read());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return short;
-}
-
+// Sits in the scrolling compose header, so the title and body wrap in
+// full. The mic stays pinned below that scroller. The funnel step fires
+// here, when this card is actually on screen.
 export function FreeReminderCard({ onDismiss }) {
   const { t } = useTranslation();
-  const short = useShortPhone();
   useEffect(() => { markFunnel('free_reminder_shown'); }, []);
   return (
     <div data-free-reminder role="status" style={{
       display: 'flex', alignItems: 'center', gap: 8,
-      padding: short ? '4px 8px' : '6px 10px', borderRadius: 12,
+      padding: '6px 10px', borderRadius: 12,
       background: tokens.surface, border: `1px solid ${tokens.line}`,
     }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{
-          fontFamily: tokens.sans, fontSize: fs(short ? 12 : 13), fontWeight: 600, color: tokens.ink, lineHeight: 1.3,
-          whiteSpace: short ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis',
+          fontFamily: tokens.sans, fontSize: fs(13), fontWeight: 600, color: tokens.ink, lineHeight: 1.3,
         }}>
           {t('freeReminder.title')}
         </div>
-        {!short && (
-          <div style={{ fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink2, lineHeight: 1.3 }}>
-            {t('freeReminder.body')}
-          </div>
-        )}
+        <div style={{ fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink2, lineHeight: 1.3 }}>
+          {t('freeReminder.body')}
+        </div>
       </div>
       <button type="button" onClick={onDismiss} style={{
         padding: '6px 10px', borderRadius: 10, background: 'transparent', flexShrink: 0,

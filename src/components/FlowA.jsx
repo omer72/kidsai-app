@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
@@ -34,7 +34,7 @@ function kidYearsKey(kid) {
   return 'flowA.kidYears';
 }
 
-export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false }) {
+export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false, header = null }) {
   const { t } = useTranslation();
   const tier = useScreenTier();
   const tight = tier !== 'regular';
@@ -46,6 +46,8 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   const [recError, setRecError] = useState('');
   const [thinNudgeOpen, setThinNudgeOpen] = useState(false);
   const timerRef = useRef(null);
+  const scrollRef = useRef(null);
+  const spacerRef = useRef(null);
   // True from press until release/cancel. Stop can arrive before getUserMedia
   // resolves; without this the recorder would start and never stop.
   const holdingRef = useRef(false);
@@ -168,25 +170,53 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     return () => setRecordingEndedHandler(null);
   }, []);
 
+  // The fold sits on a block boundary. A few pixels of the next card
+  // would otherwise cut a line in half above the pinned prompt.
+  useLayoutEffect(() => {
+    const pane = scrollRef.current;
+    const spacer = spacerRef.current;
+    if (!pane || !spacer) return;
+    const snap = () => {
+      const current = parseFloat(spacer.style.height) || 0;
+      const rect = pane.getBoundingClientRect();
+      const bottom = rect.bottom + current;
+      let peek = 0;
+      for (const child of pane.children) {
+        const r = child.getBoundingClientRect();
+        if (r.bottom <= bottom + 0.5) continue;
+        if (r.top >= bottom - 0.5) break;
+        if (r.top > rect.top + 8) peek = bottom - r.top;
+        break;
+      }
+      const next = peek > 0 ? Math.ceil(peek) : 0;
+      if (Math.abs(next - current) > 0.5) spacer.style.height = `${next}px`;
+    };
+    snap();
+    const observer = new ResizeObserver(snap);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [stage, tier, showSuggestions, kids.length]);
+
   if (stage === 'idle' || stage === 'recording' || stage === 'transcribing') {
     const h = new Date().getHours();
     const greeting = h < 12 ? t('flowA.greeting.morning') : h < 18 ? t('flowA.greeting.afternoon') : t('flowA.greeting.evening');
     const activeKidObj = kids.find((k) => k.id === activeKid) || kids[0];
-    // The column is exactly the space above the tab bar. The prompt can
-    // shrink; the mic and the type link stay at the bottom of that space.
+    // The column is exactly the space above the tab bar. Everything above
+    // the mic scrolls inside it, so a line is never clipped to fit. The
+    // mic and the type link stay pinned at the bottom of that space.
     const promptFirst = showSuggestions && stage === 'idle';
     const micSize = tier === 'short' ? 72 : tier === 'compact' ? 96 : 128;
     return (
       <div style={{
         height: '100%',
         minHeight: 0,
-        padding: '4px 22px 8px',
+        padding: '0 22px 8px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
       }}>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <div ref={scrollRef} data-compose-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '4px 0 8px' }}>
         <div style={{ marginBottom: promptFirst || tight ? 6 : 12 }}>
           <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>{greeting}</div>
           <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, marginTop: 2, letterSpacing: -0.2 }}>
@@ -323,11 +353,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink, letterSpacing: -0.2 }}>
               {t('firstQuestion.title')}
             </div>
-            {tier !== 'short' && (
-              <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
-                {t('firstQuestion.body')}
-              </div>
-            )}
+            <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
+              {t('firstQuestion.body')}
+            </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {SUGGESTED_QUESTIONS.map((question) => (
                 <Chip
@@ -342,10 +370,11 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         )}
 
-        {!promptFirst && <Card style={{
-          flex: '1 1 auto',
-          minHeight: 0,
-          overflowY: 'auto',
+        {header}
+        </div>
+
+        {!promptFirst && <div data-prompt-card style={{ flexShrink: 0 }}>
+        <Card style={{
           marginBottom: 8,
           background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
           borderColor: stage === 'recording' ? 'transparent' : tokens.line,
@@ -387,8 +416,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           {recError && (
             <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
           )}
-        </Card>}
-        </div>
+        </Card>
+        </div>}
+        <div ref={spacerRef} data-fold-spacer style={{ flexShrink: 0, height: 0 }}/>
 
         <div data-mic-block style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 4 }}>
           <MicButton
@@ -418,6 +448,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
   if (stage === 'recorded') {
     return (
       <div style={{ padding: '14px 22px 24px' }}>
+        {header}
         <div style={{
           fontFamily: tokens.sans, fontSize: fs(12), fontWeight: 600,
           color: tokens.ink3, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 10,
@@ -504,6 +535,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
 
     return (
       <div style={{ padding: '14px 22px 24px' }}>
+        {header}
         <div style={{ display: 'flex', gap: 4, marginBottom: 22 }}>
           {steps.map((_, i) => (
             <div key={i} style={{

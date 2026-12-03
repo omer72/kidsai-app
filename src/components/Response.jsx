@@ -33,7 +33,7 @@ export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSit
   const tonightSection = response.sections?.find((s) => s.kind === 'tonight');
 
   return (
-    <div style={{ padding: '4px 20px 180px' }}>
+    <div style={{ padding: '4px 20px 24px' }}>
       <div data-shot-row style={{
         background: `linear-gradient(160deg, ${tokens.primarySoft} 0%, ${tokens.surface} 100%)`,
         borderRadius: 24, padding: '16px 18px 16px', marginBottom: 12,

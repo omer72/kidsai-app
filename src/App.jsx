@@ -353,10 +353,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       const digestAgg = activeKid
         ? aggregateDigest(history, { kidId: activeKid.id, cadence: digest.cadence })
         : null;
-      content = (
-        <div data-compose style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      const composeHeader = (
+        <>
           {digest.enabled && activeKid && digestAgg && (
-            <div style={{ padding: '8px 20px 0', maxWidth: '100%' }}>
+            <div style={{ padding: '8px 0 0', maxWidth: '100%' }}>
               <DigestBanner
                 kidName={activeKid.name}
                 cadence={digest.cadence}
@@ -371,19 +371,18 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             </div>
           )}
           {showFreeReminder ? (
-            <div style={{ padding: '6px 20px 0' }}>
+            <div style={{ padding: '6px 0 0' }}>
               <FreeReminderCard onDismiss={dismissFreeReminder}/>
             </div>
-          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && tab === 'home' && flowState.stage === 'compose' && (
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
             <div data-free-left style={{
-              padding: '8px 20px 0', textAlign: 'center',
+              padding: '8px 0 0', textAlign: 'center',
               fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
             }}>{t('free.left', { count: freeRemaining })}</div>
           ))}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
-            // After the first answer: the intake makes the next ones more focused.
             <div data-intake-prompt style={{
-              margin: '12px 20px 0', padding: 16, borderRadius: 18,
+              margin: '12px 0 0', padding: 16, borderRadius: 18,
               background: tokens.primarySoft, border: `1px solid ${tokens.primary}40`,
             }}>
               <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink }}>
@@ -405,9 +404,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             </div>
           )}
           {kids.length === 0 && (
-            // Name is a shortcut, not a gate. The mic and the suggested
-            // questions work without it (App Review 2.1(a): there is a way on).
-            <div data-add-kid-first style={{ padding: '6px 20px 0' }}>
+            <div data-add-kid-first style={{ padding: '6px 0 0' }}>
               <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.3, marginBottom: 6 }}>{t('kids.addFirstHint')}</div>
               <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
@@ -423,7 +420,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               </form>
             </div>
           )}
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        </>
+      );
+      content = (
+        <div data-compose style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <FlowComponent
           key={settings.flow}
           kids={visibleKids}
@@ -435,8 +435,8 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           ensureAccess={ensureAccess}
           onAccessDenied={accessDenied}
           showSuggestions={showFirstQuestionPrompts({ history, kidId: activeKid?.id })}
+          header={composeHeader}
         />
-          </div>
         </div>
       );
     }

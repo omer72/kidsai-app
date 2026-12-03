@@ -11,7 +11,7 @@ import { AccessError, transcribeAudio, hasApiKey } from '../openai';
 import { useHardwareBack } from '../backbutton';
 import { EMPTY_MOMENT_CONTEXT, SUGGESTED_QUESTIONS } from '../conversion';
 
-export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false }) {
+export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, ensureAccess, onAccessDenied, showSuggestions = false, header = null }) {
   const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -129,6 +129,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
 
   return (
     <div style={{ padding: '12px 16px 24px' }}>
+      {header}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, padding: '0 6px' }}>
         <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, letterSpacing: -0.2 }}>
           New moment
