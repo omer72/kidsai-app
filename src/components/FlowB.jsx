@@ -128,7 +128,7 @@ export function FlowB({ kids, activeKid, setActiveKid, onSubmit, ensureConsent, 
   }, []);
 
   return (
-    <div style={{ padding: '12px 16px 140px' }}>
+    <div style={{ padding: '12px 16px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, padding: '0 6px' }}>
         <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, letterSpacing: -0.2 }}>
           New moment

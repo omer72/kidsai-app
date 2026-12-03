@@ -390,6 +390,7 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
                     : (store === 'web' ? 'paywall.autoRenewDisclosureWebNoPrice' : 'paywall.autoRenewDisclosureNoPrice'),
                   pricePair ? { price: pricePair } : undefined,
                 )}
+          {(yearlyTrial || monthlyTrial) ? ` ${t('paywall.trialForfeiture')}` : ''}
           <br/>
           {!isTrialStart && (
             <>

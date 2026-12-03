@@ -15,7 +15,7 @@ export function FollowupScreen({ kid, onDone }) {
     { id: 'great', label: t('followup.rating.great'), color: tokens.primary },
   ];
   return (
-    <div style={{ padding: '14px 22px 140px' }}>
+    <div style={{ padding: '14px 22px 24px' }}>
       <div style={{
         fontFamily: tokens.sans, fontSize: fs(11), fontWeight: 600,
         color: tokens.ink3, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 6,

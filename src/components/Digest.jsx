@@ -102,7 +102,7 @@ export function DigestScreen({
     : 0;
 
   return (
-    <div style={{ padding: '8px 20px 140px', maxWidth: '100%', overflowX: 'hidden' }}>
+    <div style={{ padding: '8px 20px 24px', maxWidth: '100%', overflowX: 'hidden' }}>
       <button
         type="button"
         onClick={onBack}

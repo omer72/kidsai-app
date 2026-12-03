@@ -172,21 +172,22 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const h = new Date().getHours();
     const greeting = h < 12 ? t('flowA.greeting.morning') : h < 18 ? t('flowA.greeting.afternoon') : t('flowA.greeting.evening');
     const activeKidObj = kids.find((k) => k.id === activeKid) || kids[0];
-    // Suggestions replace the prompt card on the idle screen so the mic and
-    // the type link stay above the tab bar on a 375x667 phone.
+    // The column is exactly the space above the tab bar. The prompt can
+    // shrink; the mic and the type link stay at the bottom of that space.
     const promptFirst = showSuggestions && stage === 'idle';
-    const micSize = promptFirst
-      ? (tier === 'short' ? 72 : 84)
-      : (tier === 'short' ? 84 : tier === 'compact' ? 128 : 156);
+    const micSize = tier === 'short' ? 72 : tier === 'compact' ? 96 : 128;
     return (
       <div style={{
-        padding: promptFirst ? '4px 22px 12px' : (tight ? '8px 22px 128px' : '14px 22px 140px'),
-        minHeight: promptFirst ? 0 : '100%',
+        height: '100%',
+        minHeight: 0,
+        padding: '4px 22px 8px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
+        overflow: 'hidden',
       }}>
-        <div style={{ marginBottom: promptFirst ? 6 : tight ? 8 : 16 }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ marginBottom: promptFirst || tight ? 6 : 12 }}>
           <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>{greeting}</div>
           <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, marginTop: 2, letterSpacing: -0.2 }}>
             {activeKidObj
@@ -342,7 +343,10 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
         )}
 
         {!promptFirst && <Card style={{
-          marginBottom: 'auto',
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          marginBottom: 8,
           background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
           borderColor: stage === 'recording' ? 'transparent' : tokens.line,
           transition: 'all .3s',
@@ -369,7 +373,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
                 ? t('flowA.promptTranscribing')
                 : t('flowA.promptIdle')}
           </div>
-          {tier !== 'short' && (
+          {tier === 'regular' && (
             <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
               <LiveWaveform active={stage === 'recording'} bars={32}/>
             </div>
@@ -384,8 +388,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
           )}
         </Card>}
+        </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: promptFirst ? 2 : tier === 'short' ? 4 : tight ? 12 : 32 }}>
+        <div data-mic-block style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 4 }}>
           <MicButton
             recording={stage === 'recording'}
             onStart={handleMicStart}
@@ -412,7 +417,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
 
   if (stage === 'recorded') {
     return (
-      <div style={{ padding: '14px 22px 140px' }}>
+      <div style={{ padding: '14px 22px 24px' }}>
         <div style={{
           fontFamily: tokens.sans, fontSize: fs(12), fontWeight: 600,
           color: tokens.ink3, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 10,
@@ -498,7 +503,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const canNext = !!val;
 
     return (
-      <div style={{ padding: '14px 22px 140px' }}>
+      <div style={{ padding: '14px 22px 24px' }}>
         <div style={{ display: 'flex', gap: 4, marginBottom: 22 }}>
           {steps.map((_, i) => (
             <div key={i} style={{

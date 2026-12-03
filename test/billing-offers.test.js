@@ -97,6 +97,8 @@ test('a store build does not claim a trial the product did not report', () => {
     assert.equal(tree.paywall.trialThenYearly.includes('7'), false);
     assert.match(tree.paywall.autoRenewDisclosureNoPrice, /./);
     assert.equal(tree.paywall.autoRenewDisclosureNoPrice.includes('{{price}}'), false);
+    assert.equal(tree.paywall.autoRenewDisclosure.includes('forfeited') || tree.paywall.autoRenewDisclosure.includes('חינמית') || tree.paywall.autoRenewDisclosure.includes('prueba gratuita'), false);
+    assert.equal(typeof tree.paywall.trialForfeiture, 'string');
   }
 });
 

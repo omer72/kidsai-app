@@ -26,7 +26,7 @@ export function HistoryScreen({ kids, history, activeKid, onFeedback }) {
   };
 
   return (
-    <div style={{ padding: '14px 20px 140px' }}>
+    <div style={{ padding: '14px 20px 24px' }}>
       <div style={{ ...tokens.type.h2, fontSize: fs(28), color: tokens.ink, marginBottom: 14 }}>
         {t('history.title')}
       </div>

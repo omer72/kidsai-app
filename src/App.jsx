@@ -354,7 +354,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
         ? aggregateDigest(history, { kidId: activeKid.id, cadence: digest.cadence })
         : null;
       content = (
-        <>
+        <div data-compose style={{ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {digest.enabled && activeKid && digestAgg && (
             <div style={{ padding: '8px 20px 0', maxWidth: '100%' }}>
               <DigestBanner
@@ -423,6 +423,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
               </form>
             </div>
           )}
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
           <FlowComponent
           key={settings.flow}
           kids={visibleKids}
@@ -435,7 +436,8 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           onAccessDenied={accessDenied}
           showSuggestions={showFirstQuestionPrompts({ history, kidId: activeKid?.id })}
         />
-        </>
+          </div>
+        </div>
       );
     }
   } else if (tab === 'history') {
@@ -471,7 +473,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   } else {
     if (subscriptionOpen && billing?.entitled) {
       content = (
-        <div style={{ padding: '0 0 140px' }}>
+        <div style={{ padding: '0 0 24px' }}>
           <SubscriptionScreen
             billing={billing}
             fullscreen={fullscreen}
@@ -519,7 +521,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       fontFamily: tokens.sans, color: tokens.ink,
     }}>
       {topBar}
-      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
+      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>{content}</div>
       <TabBar current={tab} onChange={(next) => { setDigestOpen(false); setIntakeKidId(null); setTab(next); }}/>
       {paywallOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 100, background: tokens.bg }}>

@@ -66,7 +66,7 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
       .catch(() => {});
   }, []);
   return (
-    <div style={{ padding: '14px 20px 140px' }}>
+    <div style={{ padding: '14px 20px 24px' }}>
       <div style={{
         fontFamily: tokens.serif, fontSize: fs(28), color: tokens.ink,
         letterSpacing: -0.3, fontWeight: 500, marginBottom: 14,
