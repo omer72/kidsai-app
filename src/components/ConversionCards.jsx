@@ -1,27 +1,51 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
 import { PrimaryButton } from './primitives';
+import { markFunnel } from '../funnel';
 
-// Shown on the compose screen when one free answer is left. It does not
-// change the quota and it does not open the paywall.
+// One line in the compose header. It replaces the free-answer count and
+// does not add a block tall enough to push the mic under the tab bar.
+// The funnel step fires here, when this card is actually on screen.
+function useShortPhone() {
+  const read = () => typeof window !== 'undefined' && window.innerHeight <= 700;
+  const [short, setShort] = useState(read);
+  useEffect(() => {
+    const onResize = () => setShort(read());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return short;
+}
+
 export function FreeReminderCard({ onDismiss }) {
   const { t } = useTranslation();
+  const short = useShortPhone();
+  useEffect(() => { markFunnel('free_reminder_shown'); }, []);
   return (
     <div data-free-reminder role="status" style={{
-      padding: 16, borderRadius: 18,
+      display: 'flex', alignItems: 'center', gap: 8,
+      padding: short ? '4px 8px' : '6px 10px', borderRadius: 12,
       background: tokens.surface, border: `1px solid ${tokens.line}`,
     }}>
-      <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink }}>
-        {t('freeReminder.title')}
-      </div>
-      <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.45, margin: '4px 0 12px' }}>
-        {t('freeReminder.body')}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{
+          fontFamily: tokens.sans, fontSize: fs(short ? 12 : 13), fontWeight: 600, color: tokens.ink, lineHeight: 1.3,
+          whiteSpace: short ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis',
+        }}>
+          {t('freeReminder.title')}
+        </div>
+        {!short && (
+          <div style={{ fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink2, lineHeight: 1.3 }}>
+            {t('freeReminder.body')}
+          </div>
+        )}
       </div>
       <button type="button" onClick={onDismiss} style={{
-        padding: '12px 16px', borderRadius: 14, background: 'transparent',
+        padding: '6px 10px', borderRadius: 10, background: 'transparent', flexShrink: 0,
         border: `1px solid ${tokens.line}`, cursor: 'pointer',
-        fontFamily: tokens.sans, fontSize: fs(14), fontWeight: 600, color: tokens.ink2,
+        fontFamily: tokens.sans, fontSize: fs(13), fontWeight: 600, color: tokens.ink2,
       }}>{t('freeReminder.dismiss')}</button>
     </div>
   );

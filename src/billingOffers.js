@@ -72,6 +72,16 @@ export function selectPurchaseTarget(pkg, platform) {
   return { kind: 'option', option };
 }
 
+// A store build may claim a trial only when a loaded product reports one.
+// Web preview has no products, so it keeps the published 7-day wording.
+export function headlineTrial(periods, { store }) {
+  const list = Array.isArray(periods) ? periods : [];
+  const period = list.find((item) => item && Number(item.n) > 0 && item.unit) || null;
+  if (period) return { n: Number(period.n), unit: period.unit };
+  if (store) return null;
+  return { n: 7, unit: 'day' };
+}
+
 export function resolveOfferingPackages(offerings) {
   const current = offerings?.current || null;
   const packages = Array.isArray(current?.availablePackages) ? current.availablePackages : [];

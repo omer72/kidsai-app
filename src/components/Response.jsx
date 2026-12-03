@@ -63,8 +63,6 @@ export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSit
         </div>
       </div>
 
-      {offer}
-
       {onSituation && (
         <div style={{ marginBottom: 12 }}>
           <SituationPicker
@@ -128,6 +126,8 @@ export function ResponseScreen({ response, kid, error, onFollowup, onDone, onSit
           </div>
         </div>
       )}
+
+      {offer}
 
       {tonightSection?.body && (
         <div data-tonight data-shot-row style={{

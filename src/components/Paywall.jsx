@@ -5,6 +5,7 @@ import { Icon } from './Icons';
 import { IOSStatusBar } from './IOSFrame';
 import { isAndroidPlatform, safeBottom, safeTop, storePlatform } from '../platform';
 import { billingAvailable, getOfferings, introOfferPeriod, onBillingUpdate, presentCodeRedemptionSheet, priceString, purchasePackage, restorePurchases } from '../billing';
+import { headlineTrial } from '../billingOffers';
 
 const REDEEM_COOLDOWN_MS = 20000;
 
@@ -41,13 +42,15 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
   // A store build never invents a price when the product failed to load.
   const yearlyPrice = priceString(yearlyPkg) || (billingAvailable() ? '' : '$59.99');
   const monthlyPrice = priceString(monthlyPkg) || (billingAvailable() ? '' : '$9.99');
-  const introPeriod = introOfferPeriod(yearlyPkg) || introOfferPeriod(monthlyPkg);
-  const storeProductsKnown = billingAvailable() && packagesLoaded && !!(yearlyPkg || monthlyPkg);
-  const trial = introPeriod
-    ? t(`paywall.trialPeriod.${introPeriod.unit}`, { count: introPeriod.n, defaultValue: t('paywall.trialDefault') })
-    : storeProductsKnown
-      ? null
-      : t('paywall.trialDefault');
+  const trialPhrase = (period) => (period?.n && period?.unit
+    ? t(`paywall.trialPeriod.${period.unit}`, { count: period.n, defaultValue: t('paywall.trialDefault') })
+    : null);
+  const yearlyPeriod = introOfferPeriod(yearlyPkg);
+  const monthlyPeriod = introOfferPeriod(monthlyPkg);
+  const yearlyTrial = trialPhrase(yearlyPeriod);
+  const monthlyTrial = trialPhrase(monthlyPeriod);
+  const trialPeriod = headlineTrial([yearlyPeriod, monthlyPeriod], { store: billingAvailable() });
+  const trial = trialPeriod ? trialPhrase(trialPeriod) : null;
 
   const handlePurchase = async (which) => {
     setError('');
@@ -116,7 +119,7 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
   const snug = !dense && viewportH <= 890;
   const pricePair = yearlyPrice && monthlyPrice
     ? t('paywall.pricePair', { yearly: yearlyPrice, monthly: monthlyPrice })
-    : t('paywall.priceUnavailable');
+    : '';
 
   const handleRestore = async () => {
     setError('');
@@ -137,16 +140,15 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
     }
   };
 
-  const yearlyHasTrial = !!introOfferPeriod(yearlyPkg);
-  const monthlyHasTrial = !!introOfferPeriod(monthlyPkg);
+  const selectedTrial = plan === 'yearly' ? yearlyTrial : monthlyTrial;
   // ponytail: Play redeems subscription codes inside the Billing sheet at checkout, not via a separate URL.
   const showRedeemCode = window?.Capacitor?.getPlatform?.() !== 'android';
   const ctaLabel = busy
     ? t('common.working')
-    : (isTrialStart
-        ? t('paywall.ctaTrialStart')
-        : (plan === 'yearly' && yearlyHasTrial) || (plan === 'monthly' && monthlyHasTrial)
-          ? t('paywall.ctaTrialStart')
+    : (selectedTrial
+        ? t('paywall.ctaTrialStart', { trial: selectedTrial })
+        : isTrialStart
+          ? t('paywall.ctaTrialStart', { trial: t('paywall.trialDefault') })
           : (plan === 'yearly' ? t('paywall.ctaSubscribeYearly', { price: yearlyPrice }) : t('paywall.ctaSubscribeMonthly', { price: monthlyPrice })));
 
   const handleCTA = () => {
@@ -281,8 +283,8 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
                     ? t('common.working')
                     : (billingAvailable() && !yearlyPkg)
                       ? t('paywall.priceUnavailable')
-                      : yearlyHasTrial
-                        ? t('paywall.trialThenYearly', { price: yearlyPrice })
+                      : yearlyTrial
+                        ? t('paywall.trialThenYearly', { trial: yearlyTrial, price: yearlyPrice })
                         : t('paywall.billedYearly', { price: yearlyPrice })}
                 </div>
               </div>
@@ -311,8 +313,8 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
                     ? t('common.working')
                     : (billingAvailable() && !monthlyPkg)
                       ? t('paywall.priceUnavailable')
-                      : monthlyHasTrial
-                        ? t('paywall.trialThenMonthly', { price: monthlyPrice })
+                      : monthlyTrial
+                        ? t('paywall.trialThenMonthly', { trial: monthlyTrial, price: monthlyPrice })
                         : t('paywall.billedMonthly', { price: monthlyPrice })}
                 </div>
               </div>
@@ -375,14 +377,19 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
             ? t('paywall.trialStartFooter')
             : isAndroid
               ? <Trans
-                  i18nKey="paywall.autoRenewDisclosureAndroid"
-                  values={{ price: pricePair }}
+                  i18nKey={pricePair ? 'paywall.autoRenewDisclosureAndroid' : 'paywall.autoRenewDisclosureAndroidNoPrice'}
+                  values={pricePair ? { price: pricePair } : undefined}
                   components={{ store: (
                     <a href="https://play.google.com/store/account/subscriptions?package=ai.kidsit.app" target="_blank" rel="noopener noreferrer"
                        style={{ color: tokens.ink2, textDecoration: 'underline' }} />
                   ) }}
                 />
-              : t(store === 'web' ? 'paywall.autoRenewDisclosureWeb' : 'paywall.autoRenewDisclosure', { price: pricePair })}
+              : t(
+                  pricePair
+                    ? (store === 'web' ? 'paywall.autoRenewDisclosureWeb' : 'paywall.autoRenewDisclosure')
+                    : (store === 'web' ? 'paywall.autoRenewDisclosureWebNoPrice' : 'paywall.autoRenewDisclosureNoPrice'),
+                  pricePair ? { price: pricePair } : undefined,
+                )}
           <br/>
           {!isTrialStart && (
             <>

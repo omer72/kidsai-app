@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   freePhaseOf,
+  headlineTrial,
   introPeriodForPackage,
   resolveOfferingPackages,
   selectPurchaseTarget,
@@ -81,6 +83,21 @@ test('packages resolve by package type when the identifier is not monthly or ann
   assert.equal(resolved.yearly, yearly);
   assert.equal(resolved.empty, false);
   assert.equal(resolved.currentId, 'default');
+});
+
+test('a store build does not claim a trial the product did not report', () => {
+  assert.equal(headlineTrial([null, null], { store: true }), null);
+  assert.deepEqual(headlineTrial([{ n: 1, unit: 'week' }, null], { store: true }), { n: 1, unit: 'week' });
+  assert.deepEqual(headlineTrial([], { store: false }), { n: 7, unit: 'day' });
+  for (const lang of ['en', 'he', 'es']) {
+    const tree = JSON.parse(readFileSync(new URL(`../src/i18n/${lang}.json`, import.meta.url)));
+    assert.match(tree.paywall.trialThenYearly, /\{\{trial\}\}/);
+    assert.match(tree.paywall.trialThenMonthly, /\{\{trial\}\}/);
+    assert.match(tree.paywall.ctaTrialStart, /\{\{trial\}\}/);
+    assert.equal(tree.paywall.trialThenYearly.includes('7'), false);
+    assert.match(tree.paywall.autoRenewDisclosureNoPrice, /./);
+    assert.equal(tree.paywall.autoRenewDisclosureNoPrice.includes('{{price}}'), false);
+  }
 });
 
 test('an offering with no plans is empty and does not invent packages', () => {

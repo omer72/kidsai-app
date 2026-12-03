@@ -172,12 +172,21 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
     const h = new Date().getHours();
     const greeting = h < 12 ? t('flowA.greeting.morning') : h < 18 ? t('flowA.greeting.afternoon') : t('flowA.greeting.evening');
     const activeKidObj = kids.find((k) => k.id === activeKid) || kids[0];
-    // Suggested questions take the space the large mic used. A smaller mic
-    // stays above the tab bar instead of sliding under it.
-    const micSize = showSuggestions ? 96 : (tier === 'short' ? 84 : tier === 'compact' ? 128 : 156);
+    // Suggestions replace the prompt card on the idle screen so the mic and
+    // the type link stay above the tab bar on a 375x667 phone.
+    const promptFirst = showSuggestions && stage === 'idle';
+    const micSize = promptFirst
+      ? (tier === 'short' ? 72 : 84)
+      : (tier === 'short' ? 84 : tier === 'compact' ? 128 : 156);
     return (
-      <div style={{ padding: tight ? '8px 22px 128px' : '14px 22px 140px', minHeight: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ marginBottom: tight ? 8 : 16 }}>
+      <div style={{
+        padding: promptFirst ? '4px 22px 12px' : (tight ? '8px 22px 128px' : '14px 22px 140px'),
+        minHeight: promptFirst ? 0 : '100%',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+      }}>
+        <div style={{ marginBottom: promptFirst ? 6 : tight ? 8 : 16 }}>
           <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>{greeting}</div>
           <div style={{ fontFamily: tokens.serif, fontSize: fs(22), fontWeight: 500, color: tokens.ink, marginTop: 2, letterSpacing: -0.2 }}>
             {activeKidObj
@@ -308,18 +317,21 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         )}
 
-        {showSuggestions && stage === 'idle' && (
-          <div data-suggested-questions style={{ marginBottom: tight ? 10 : 14 }}>
+        {promptFirst && (
+          <div data-suggested-questions style={{ marginBottom: 8 }}>
             <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink, letterSpacing: -0.2 }}>
               {t('firstQuestion.title')}
             </div>
-            <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.45, margin: '4px 0 10px' }}>
-              {t('firstQuestion.body')}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {tier !== 'short' && (
+              <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.35, margin: '2px 0 8px' }}>
+                {t('firstQuestion.body')}
+              </div>
+            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {SUGGESTED_QUESTIONS.map((question) => (
                 <Chip
                   key={question.id}
+                  dense
                   onClick={() => onSubmit({ story: t(question.storyKey), ctx: { ...EMPTY_MOMENT_CONTEXT } })}
                 >
                   {t(question.labelKey)}
@@ -329,8 +341,8 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           </div>
         )}
 
-        <Card style={{
-          marginBottom: showSuggestions ? 12 : 'auto',
+        {!promptFirst && <Card style={{
+          marginBottom: 'auto',
           background: stage === 'recording' ? tokens.primarySoft : tokens.surface,
           borderColor: stage === 'recording' ? 'transparent' : tokens.line,
           transition: 'all .3s',
@@ -357,7 +369,7 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
                 ? t('flowA.promptTranscribing')
                 : t('flowA.promptIdle')}
           </div>
-          {tier !== 'short' && !showSuggestions && (
+          {tier !== 'short' && (
             <div style={{ marginTop: tight ? 8 : 14, height: tight ? 40 : 56 }}>
               <LiveWaveform active={stage === 'recording'} bars={32}/>
             </div>
@@ -371,9 +383,9 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
           {recError && (
             <div style={{ marginTop: 10, fontFamily: tokens.sans, fontSize: fs(12), color: tokens.danger }}>{recError}</div>
           )}
-        </Card>
+        </Card>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: showSuggestions ? 4 : tier === 'short' ? 4 : tight ? 12 : 32 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: promptFirst ? 2 : tier === 'short' ? 4 : tight ? 12 : 32 }}>
           <MicButton
             recording={stage === 'recording'}
             onStart={handleMicStart}
@@ -382,11 +394,11 @@ export function FlowA({ kids, activeKid, setActiveKid, onSubmit, onAddKid, ensur
             size={micSize}
             disabled={stage === 'transcribing'}
           />
-          <div style={{ marginTop: tight ? 8 : 16, fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>
+          <div style={{ marginTop: promptFirst ? 4 : tight ? 8 : 16, fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink3, fontWeight: 500 }}>
             {stage === 'recording' ? t('flowA.releaseWhenDone') : stage === 'transcribing' ? t('common.working') : t('flowA.pressAndHold')}
           </div>
           <button data-type-link onClick={() => { if (!ensureAccess || ensureAccess()) setStage('recorded'); }} disabled={stage === 'transcribing'} style={{
-            marginTop: tight ? 6 : 14, background: 'transparent', border: 'none',
+            marginTop: promptFirst ? 2 : tight ? 6 : 14, background: 'transparent', border: 'none',
             cursor: stage === 'transcribing' ? 'not-allowed' : 'pointer',
             fontFamily: tokens.sans, fontSize: fs(13), color: tokens.primary, fontWeight: 600,
             opacity: stage === 'transcribing' ? 0.5 : 1,

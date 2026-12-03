@@ -78,6 +78,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   const [kidsEditing, setKidsEditing] = useState(false);
   const [trialHolding, setTrialHolding] = useState(false);
   const appliedLink = useRef(0);
+  const scrollRef = useRef(null);
   const onKidsEditing = useCallback((editing) => setKidsEditing(!!editing), []);
 
   // Cold launch only. A link while the app is open does not bump appLinkSeq,
@@ -95,6 +96,12 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       setFlowState(next.flow);
     }
   }, [appLinkSeq, flowState, kidsEditing]);
+
+  // The answer screen can be scrolled. Coming back to compose must start at
+  // the top, or the reminder (and the mic) open already off-screen.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [flowState.stage]);
 
   const entitled = !!billing?.entitled;
   const inTrial = !!billing?.inTrial;
@@ -164,11 +171,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
     entitled,
     freeRemaining,
     status: settings.freeReminder,
-  });
-  useEffect(() => {
-    if (!showFreeReminder) return;
-    markFunnel('free_reminder_shown');
-  }, [showFreeReminder]);
+  }) && tab === 'home' && flowState.stage === 'compose' && !digestOpen;
   const dismissFreeReminder = () => {
     setSettings((prev) => ({ ...prev, freeReminder: 'dismissed' }));
   };
@@ -368,10 +371,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             </div>
           )}
           {showFreeReminder ? (
-            <div style={{ padding: '8px 20px 0' }}>
+            <div style={{ padding: '6px 20px 0' }}>
               <FreeReminderCard onDismiss={dismissFreeReminder}/>
             </div>
-          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && (
+          ) : (!entitled && freeRemaining !== null && freeRemaining > 0 && tab === 'home' && flowState.stage === 'compose' && (
             <div data-free-left style={{
               padding: '8px 20px 0', textAlign: 'center',
               fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
@@ -404,19 +407,19 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           {kids.length === 0 && (
             // Name is a shortcut, not a gate. The mic and the suggested
             // questions work without it (App Review 2.1(a): there is a way on).
-            <div data-add-kid-first style={{ padding: '12px 20px 0' }}>
-              <div style={{ fontFamily: tokens.sans, fontSize: fs(14), color: tokens.ink2, marginBottom: 10 }}>{t('kids.addFirstHint')}</div>
-              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', gap: 8 }}>
+            <div data-add-kid-first style={{ padding: '6px 20px 0' }}>
+              <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.3, marginBottom: 6 }}>{t('kids.addFirstHint')}</div>
+              <form onSubmit={(e) => { e.preventDefault(); addFirstKid(); }} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
                   value={firstKidName} onChange={(e) => setFirstKidName(e.target.value)}
                   placeholder={t('kids.namePlaceholder')}
                   style={{
-                    padding: 12, borderRadius: 10, border: `1px solid ${tokens.line}`,
+                    padding: '8px 12px', borderRadius: 10, border: `1px solid ${tokens.line}`,
                     fontFamily: tokens.sans, fontSize: fs(15), outline: 'none',
                     background: tokens.surface, color: tokens.ink, flex: 1, minWidth: 0, boxSizing: 'border-box',
                   }}
                 />
-                <PrimaryButton disabled={!namedChild}>{t('firstQuestion.addName')}</PrimaryButton>
+                <PrimaryButton disabled={!namedChild} style={{ padding: '8px 14px' }}>{t('firstQuestion.addName')}</PrimaryButton>
               </form>
             </div>
           )}
@@ -516,7 +519,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       fontFamily: tokens.sans, color: tokens.ink,
     }}>
       {topBar}
-      <div data-kb-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
+      <div ref={scrollRef} data-kb-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>{content}</div>
       <TabBar current={tab} onChange={(next) => { setDigestOpen(false); setIntakeKidId(null); setTab(next); }}/>
       {paywallOpen && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 100, background: tokens.bg }}>
