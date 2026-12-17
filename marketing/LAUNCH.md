@@ -34,7 +34,7 @@ Upload these in order from `marketing/composed/`:
 2. `02.png` — Home with mic mid-recording
 3. `03.png` — Response: "A kinder second look"
 4. `04.png` — History of past moments
-5. `05.png` — Paywall with 7-day free trial
+5. `05.png` — Paywall
 
 (All at 1290 × 2796 — Product Hunt accepts iPhone screenshots at any size, but these match the App Store exactly so the listing feels consistent.)
 
@@ -76,9 +76,8 @@ Three things I want to be honest about:
 3. Your kid data is stored on your device. We don't sell it. We don't
    train models on it.
 
-Your first 3 answers are free. After that, Premium keeps the
-guidance coming and adds unlimited children. Past moments with that
-child inform the next answer. 7-day free trial for new subscribers.
+Your first 3 guidance answers are free, no account needed. After that, new guidance requires Premium. Past moments with that
+child inform the next answer.
 
 For parents reading this — what's the 6 PM moment of your day you
 wish you had this for? Tell me and I'll respond to everyone.
@@ -175,8 +174,8 @@ the park, the meltdown about socks, the bedtime negotiation gone sideways.
 Your kid data is stored on your device. We don't sell it. The AI provider
 processes the text under its API data policy, and nothing is used for training.
 
-Your first 3 answers are free. Then Premium: 7 days free for new
-subscribers, then $9.99/mo or $59.99/yr. Past moments with that
+Your first 3 guidance answers are free, no account needed. After that,
+new guidance requires Premium: $9.99/mo or $59.99/yr. Past moments with that
 child inform the next answer.
 ```
 

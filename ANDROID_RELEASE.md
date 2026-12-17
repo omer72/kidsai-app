@@ -93,7 +93,7 @@ Describe what just happened, or what's coming up. Kidsit AI replies with calm, p
 WHAT YOU CAN DO
 • Describe a moment in your own words, by text or voice
 • Get calm, practical guidance for tantrums, transitions, sleep, screens, sibling conflict, and more
-• Your first 3 answers are free. Premium adds unlimited children and starts with a 7-day free trial for new subscribers
+• Your first 3 answers are free. After that, new guidance requires Premium
 • Past moments with that child inform the next answer
 • Moments are stored on this device
 
@@ -104,7 +104,12 @@ PRIVACY
 Moments are stored on this device. The story you send is used to write the answer. We don't sell your data. Kidsit AI is designed for parents — not children — and never asks for your child's personal information.
 
 SUBSCRIPTION
-Your first 3 guidance answers are free, with one child and no account. After that, new guidance needs Premium, billed monthly or yearly through Google Play, which also adds unlimited children. Premium starts with a 7-day free trial for new subscribers. Cancel anytime in your Google Play account.
+Your first 3 guidance answers are free, with no account needed. Describe a hard moment by voice or text and get a calm plan in about 10 seconds. After your 3 free answers, continued guidance requires a Premium subscription.
+
+• Kidsit AI Premium Yearly — $59.99/year
+• Kidsit AI Premium Monthly — $9.99/month
+
+Premium gives you unlimited moments and guidance, a profile and memory for each child, and the full history of what helped. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Google Play account. Cancel anytime in your Google Play account.
 
 QUESTIONS OR FEEDBACK
 Email us at omer+support@kidsit.ai. We read every message.
@@ -142,8 +147,7 @@ cd marketing && node render-feature-graphic.mjs
 Kidsit AI helps parents handle tough parenting moments with calm,
 expert-backed guidance. Describe what happened — a tantrum, a tough
 question, a sibling fight — and get a thoughtful response you can
-actually use. One child is free, with no time limit. Premium adds
-unlimited children. Past moments inform the next answer, and moments
+actually use. Your first 3 guidance answers are free, no account needed. After that, new guidance requires Premium. Past moments inform the next answer, and moments
 are stored on the device.
 
 This is our first Android release. Welcome aboard.

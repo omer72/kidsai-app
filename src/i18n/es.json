@@ -69,7 +69,7 @@
   "paywall": {
     "headline1": "Todo Kidsit AI,",
     "headline2": "al alcance de tu mano.",
-    "subhead": "Cancela cuando quieras. Prueba gratis de {{trial}}. Sin sorpresas en el cobro.",
+    "subhead": "Cancela cuando quieras. Sin sorpresas en el cobro.",
     "trialDefault": "7 días",
     "trialPeriod": {
       "day_one": "1 día",
@@ -88,7 +88,7 @@
     "features": {
       "trackEveryChild": {
         "title": "Cada hijo, su propio perfil",
-        "body": "Premium añade hijos ilimitados. Cada hijo tiene su propio perfil."
+        "body": "Cada hijo tiene su propio perfil."
       },
       "patternDetection": {
         "title": "Memoria de momentos anteriores",
@@ -107,18 +107,18 @@
     "perMonth": "al mes",
     "pricePair": "{{yearly}} al año o {{monthly}} al mes",
     "bestValue": "MEJOR VALOR",
-    "ctaTrialStart": "Empezar prueba gratis de 7 días",
+    "ctaTrialStart": "Suscríbete",
     "ctaSubscribeYearly": "Suscríbete {{price}}/año",
     "ctaSubscribeMonthly": "Suscríbete {{price}}/mes",
     "tapToStart": "Toca para empezar",
-    "trialThenYearly": "Prueba gratis de 7 días, luego {{price}}/año",
-    "trialThenMonthly": "Prueba gratis de 7 días, luego {{price}}/mes",
+    "trialThenYearly": "Cobrado {{price}} al año",
+    "trialThenMonthly": "Cobrado {{price}} al mes",
     "billedYearly": "Cobrado {{price}} al año",
     "billedMonthly": "Cobrado {{price}} al mes",
-    "trialStartFooter": "Acceso completo durante 7 días. No te pediremos pago hasta entonces.",
-    "autoRenewDisclosure": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en los ajustes de tu Apple ID. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
-    "autoRenewDisclosureAndroid": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en <store>Google Play › Pagos y suscripciones</store>. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
-    "autoRenewDisclosureWeb": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período. La parte no usada de una prueba gratuita se pierde al comprar una suscripción.",
+    "trialStartFooter": "Cancela cuando quieras.",
+    "autoRenewDisclosure": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en los ajustes de tu Apple ID.",
+    "autoRenewDisclosureAndroid": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período en <store>Google Play › Pagos y suscripciones</store>.",
+    "autoRenewDisclosureWeb": "{{price}}, con renovación automática. Cancela al menos 24 horas antes del final del período.",
     "maybeLater": "Quizá más tarde",
     "productsLoading": "Los productos de suscripción aún se están cargando. Inténtalo en un momento.",
     "purchaseFailed": "La compra no se completó.",
@@ -292,7 +292,7 @@
     "title": "Ajustes",
     "subscriptionLabel": "Suscripción",
     "activeSubscription": "Suscripción activa",
-    "freeTrialActive": "Prueba gratuita activa",
+    "freeTrialActive": "Período introductorio activo",
     "manageHint": "Gestiona tu plan, restaura o cancela",
     "subscribe": "Suscríbete",
     "subscribeHint": "Desbloquea todo lo que Kidsit AI puede hacer",
