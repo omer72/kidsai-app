@@ -10,6 +10,18 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ---
 
+## [1.0.22] — 2026-12-17
+
+iOS **1.0.22 (24)**. Android **1.0.22 (27)**.
+
+### Changed
+- **Funnel: `trial_started` / `subscription_started`.** Sent when a newly granted RevenueCat entitlement appears (PR #25). The entitlement's `periodType` decides trial vs paid.
+- **Restores are not counted.** Restores, "already subscribed" updates, renewals, sandbox / TestFlight purchases and purchases older than the install baseline no longer send a purchase step. `purchase` stays only so a step left pending by an older build still flushes.
+- **RevenueCat attribution attributes on iOS and Android.** `$mediaSource`, `$campaign`, `$adGroup`, `$creative` and `app_store_ct`, taken from the Play install referrer (Android) or a kidsit.ai Universal / App Link. `paywall_entry` is set when the paywall opens. No user ID and no PII.
+- **Free-tier copy cleanup (PR #26).** The paywall and store text no longer claim a trial period or unlimited children, and now follow the canonical free-tier message: the first 3 guidance answers are free, no account needed; after that, new guidance requires Premium. Store screenshot 05 was recaptured and re-rendered to match.
+
+---
+
 ## [1.0.21] — 2026-12-02
 
 iOS **1.0.21 (23)**. Android **1.0.21 (26)**.
