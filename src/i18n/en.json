@@ -69,7 +69,7 @@
   "paywall": {
     "headline1": "The full Kidsit AI,",
     "headline2": "at your fingertips.",
-    "subhead": "Cancel anytime. {{trial}} free trial. No surprise charges.",
+    "subhead": "Cancel anytime. No surprise charges.",
     "trialDefault": "7-day",
     "trialPeriod": {
       "day_one": "1-day",
@@ -84,7 +84,7 @@
     "features": {
       "trackEveryChild": {
         "title": "Track every child",
-        "body": "Premium adds unlimited children. Each child has their own profile."
+        "body": "Each child has their own profile."
       },
       "patternDetection": {
         "title": "Memory of past moments",
@@ -103,18 +103,18 @@
     "perMonth": "per month",
     "pricePair": "{{yearly}} per year or {{monthly}} per month",
     "bestValue": "BEST VALUE",
-    "ctaTrialStart": "Start 7-day free trial",
+    "ctaTrialStart": "Subscribe",
     "ctaSubscribeYearly": "Subscribe {{price}}/yr",
     "ctaSubscribeMonthly": "Subscribe {{price}}/mo",
     "tapToStart": "Tap to start",
-    "trialThenYearly": "7-day free trial, then {{price}}/year",
-    "trialThenMonthly": "7-day free trial, then {{price}}/month",
+    "trialThenYearly": "Billed {{price}} per year",
+    "trialThenMonthly": "Billed {{price}} per month",
     "billedYearly": "Billed {{price}} per year",
     "billedMonthly": "Billed {{price}} per month",
-    "trialStartFooter": "Full access for 7 days. We won't ask for payment until then.",
-    "autoRenewDisclosure": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via your Apple ID account settings. Any unused portion of a free trial is forfeited when you purchase a subscription.",
-    "autoRenewDisclosureAndroid": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via <store>Google Play › Payments & subscriptions</store>. Any unused portion of a free trial is forfeited when you purchase a subscription.",
-    "autoRenewDisclosureWeb": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends. Any unused portion of a free trial is forfeited when you purchase a subscription.",
+    "trialStartFooter": "Cancel anytime.",
+    "autoRenewDisclosure": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via your Apple ID account settings.",
+    "autoRenewDisclosureAndroid": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends via <store>Google Play › Payments & subscriptions</store>.",
+    "autoRenewDisclosureWeb": "{{price}}, auto-renewing. Cancel anytime at least 24 hours before the period ends.",
     "maybeLater": "Maybe later",
     "productsLoading": "Subscription products are still loading. Try again in a moment.",
     "purchaseFailed": "Purchase did not complete.",
@@ -288,7 +288,7 @@
     "title": "Settings",
     "subscriptionLabel": "Subscription",
     "activeSubscription": "Active subscription",
-    "freeTrialActive": "Free trial active",
+    "freeTrialActive": "Introductory period active",
     "manageHint": "Manage plan, restore, or cancel",
     "subscribe": "Subscribe",
     "subscribeHint": "Unlock everything Kidsit AI can do",

@@ -66,12 +66,13 @@ FEATURES
 • Three themes: warm cream, clinical blue, dusk navy
 
 START FREE — YOUR FIRST 3 ANSWERS
-Your first 3 guidance answers are free, with one child and no account. After that, new guidance needs Premium, which also adds unlimited children. Premium starts with a 7-day free trial for new subscribers.
+Your first 3 guidance answers are free, with no account needed. Describe a hard moment by voice or text and get a calm plan in about 10 seconds. After your 3 free answers, continued guidance requires a Premium subscription.
 
 SUBSCRIPTION
-• Kidsit AI Premium Yearly — $59.99/year (7-day free trial for new subscribers)
+• Kidsit AI Premium Yearly — $59.99/year
 • Kidsit AI Premium Monthly — $9.99/month
-Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
+
+Premium gives you unlimited moments and guidance, a profile and memory for each child, and the full history of what helped. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
 
 IMPORTANT
 Kidsit AI is not a medical or psychological service. It is a reflective parenting companion. It does not diagnose, treat, or replace care from a qualified professional. If you're worried about your child's safety, development, or mental health — or your own — please speak with a pediatrician, therapist, or licensed clinician.
@@ -183,10 +184,8 @@ Reviewer notes:
    goes Welcome → Onboarding → AI consent → Home, with no paywall.
    The first 3 guidance answers are free. The paywall opens once
    after the first finished moment (tap "Maybe later" to keep
-   going) and again when the free answers are used up. It offers a
-   7-day free trial on BOTH plans (Monthly and Yearly) — whichever
-   the reviewer picks, the IAP sheet shows the introductory offer
-   ("Free for 1 week, then $X/month or year").
+   going) and again when the free answers are used up. It offers
+   Monthly and Yearly plans.
 
 2. The microphone button on the Home tab is press-and-hold. Hold
    it for at least one second to record. Audio is sent to a server
@@ -194,9 +193,8 @@ Reviewer notes:
    for guidance (OpenAI gpt-6-luna). All API keys are server-side;
    the IPA contains no third-party credentials.
 
-3. Subscription products: kidsit_monthly ($9.99/mo, 7-day free
-   trial for new subscribers) and kidsit_yearly ($59.99/yr, 7-day
-   free trial for new subscribers). Both use StoreKit 2 via
+3. Subscription products: kidsit_monthly ($9.99/mo) and
+   kidsit_yearly ($59.99/yr). Both use StoreKit 2 via
    RevenueCat. Restore is wired in the paywall footer and in
    Settings → Subscription.
 
@@ -242,7 +240,7 @@ Reviewer notes:
 | 2 | Home (kid selector + mic, mid-recording ideal) | Whisper what just happened. | Voice in. Clarity out. About 10 seconds. |
 | 3 | Response screen (full structured guidance) | A kinder ***second look.*** | Not a lecture. Not a label. Three things you can actually try. |
 | 4 | History tab (logged moments) | The next answer ***remembers.*** | Every moment makes the next answer fit your child better. |
-| 5 | Paywall (plan picker + trial CTA) | Start free. ***Cancel anytime.*** | Your first 3 answers free. 7-day Premium trial. |
+| 5 | Paywall (plan picker) | Start free. ***Cancel anytime.*** | Your first 3 answers free. |
 
 ---
 
@@ -255,14 +253,14 @@ Both products need a **Display Name** and **Description** for the App Store list
 | | |
 |---|---|
 | **Display Name** | Kidsit AI Premium Monthly |
-| **Description** | Unlimited children. Past moments inform the next answer. Cancel anytime. |
+| **Description** | Past moments inform the next answer. Cancel anytime. |
 
 ### Kidsit AI Premium Yearly
 
 | | |
 |---|---|
 | **Display Name** | Kidsit AI Premium Yearly |
-| **Description** | Best value. Unlimited children, billed once a year. Includes a 7-day free trial. |
+| **Description** | Best value. Billed once a year. |
 
 ### Introductory Offer (on Yearly only)
 
