@@ -6,7 +6,7 @@ import { AccessError, getGuidance, hasApiKey } from './openai';
 import { normalizeGuidance } from './taxonomy';
 import { aggregateDigest, digestConfig, noteDigestOpened } from './digest';
 import { cancelDigestNotification } from './notifications';
-import { initBilling, offUpdate, refreshEntitlement, billingAvailable } from './billing';
+import { initBilling, offUpdate, refreshEntitlement, billingAvailable, setPaywallEntryAttribute, syncAttribution } from './billing';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { demoResponse, INTAKE_QUESTIONS } from './constants';
 import { Icon } from './components/Icons';
@@ -125,6 +125,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
     setPaywallNotice(source === 'free_limit' ? 'freeLimit' : null);
     setPaywallOpen(true);
     markFunnel('paywall_shown', { entry: source });
+    setPaywallEntryAttribute(source);
   };
   const closePaywall = () => {
     setPaywallOpen(false);
@@ -235,7 +236,12 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           introPaywallShown: prev.introPaywallShown || showIntroPaywall,
         }));
       }
-      if (shouldAsk) InAppReview.requestReview().catch(() => {});
+      // "Requested" means we asked the OS; Apple/Google may still decide not
+      // to show their dialog, so this does not prove the user saw a prompt.
+      if (shouldAsk) {
+        markFunnel('review_requested');
+        InAppReview.requestReview().catch(() => {});
+      }
       if (showIntroPaywall) openPaywall('first_moment');
     }
     setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
@@ -473,7 +479,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             notice={paywallNotice ? t(`paywall.notice.${paywallNotice}`) : null}
             onClose={closePaywall}
             onStart={closePaywall}
-            onPurchased={(next) => { markFunnel('purchase'); onBillingChange(next); setPaywallOpen(false); }}
+            // trial_started / subscription_started come from billing.js, which sees
+            // every new entitlement once. onPurchased also runs for restores and
+            // for "already subscribed" updates, so it must not count anything.
+            onPurchased={(next) => { onBillingChange(next); setPaywallOpen(false); }}
           />
         </div>
       )}
@@ -583,6 +592,7 @@ export function App() {
             seenUrl = '';
             return;
           }
+          syncAttribution();
         }
         if (navigate && !launchRequested) {
           launchRequested = true;

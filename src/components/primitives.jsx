@@ -1,8 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tokens, fs } from '../theme';
 import { Icon } from './Icons';
 import { INSET_BOTTOM_MIN } from '../platform';
+import { getLevel } from '../recorder';
+import { smoothLevel, pushLevel } from '../waveform';
 
 export function Avatar({ kid, size = 32, ring = false }) {
   return (
@@ -102,14 +104,41 @@ export function Label({ children, hint }) {
   );
 }
 
+// Below this, LiveWaveform shows the same flat/quiet look as full silence.
+const WAVEFORM_SILENT_FLOOR = 0.12;
+// Raw mic RMS runs low (normal speech rarely tops ~0.2-0.3); boost it so the
+// bars use their full range for a WhatsApp-style jump on speech.
+const WAVEFORM_GAIN = 4;
+const WAVEFORM_TICK_MS = 33; // ~30fps
+
 export function LiveWaveform({ active, bars = 34, height = 56, color = tokens.primary }) {
   const [seed, setSeed] = useState(0);
+  // True once a real mic level has been read; stays false (and we keep the
+  // old fake animation) if the AnalyserNode couldn't be created.
+  const [liveMode, setLiveMode] = useState(false);
+  const [levels, setLevels] = useState(() => new Array(bars).fill(WAVEFORM_SILENT_FLOOR));
+  const smoothedRef = useRef(WAVEFORM_SILENT_FLOOR);
+
   useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setSeed((s) => s + 1), 90);
+    if (!active) { setLiveMode(false); return; }
+    smoothedRef.current = WAVEFORM_SILENT_FLOOR;
+    setLevels(new Array(bars).fill(WAVEFORM_SILENT_FLOOR));
+    setLiveMode(false);
+    const t = setInterval(() => {
+      const raw = getLevel();
+      if (raw === null) {
+        setSeed((s) => s + 1); // no level meter: keep the fallback animation moving
+        return;
+      }
+      setLiveMode(true);
+      smoothedRef.current = smoothLevel(smoothedRef.current, Math.min(1, raw * WAVEFORM_GAIN), 0.35);
+      const h = WAVEFORM_SILENT_FLOOR + smoothedRef.current * (1 - WAVEFORM_SILENT_FLOOR);
+      setLevels((prev) => pushLevel(prev, h));
+    }, WAVEFORM_TICK_MS);
     return () => clearInterval(t);
-  }, [active]);
-  const heights = useMemo(() => {
+  }, [active, bars]);
+
+  const fakeHeights = useMemo(() => {
     const arr = [];
     for (let i = 0; i < bars; i++) {
       const base = 0.22 + 0.78 * Math.abs(Math.sin((i + seed * 0.6) * 0.55) * Math.cos(i * 0.31 + seed * 0.2));
@@ -117,6 +146,8 @@ export function LiveWaveform({ active, bars = 34, height = 56, color = tokens.pr
     }
     return arr;
   }, [seed, bars, active]);
+
+  const heights = liveMode ? levels : fakeHeights;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 3, height, width: '100%' }}>
       {heights.map((h, i) => (
