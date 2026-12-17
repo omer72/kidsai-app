@@ -3,7 +3,11 @@
 
 import { Purchases, LOG_LEVEL } from '@revenuecat/purchases-capacitor';
 import { attachAffiliateToRevenueCat } from './affiliate';
-import { readInstallReferrer, referrerAttributes } from './installReferrer';
+import { readInstallReferrer } from './installReferrer';
+import { readAppLink } from './appLinks';
+import { attributionAttributes, paywallEntryAttributes, resolveAttribution } from './attribution';
+import { trackEntitlement } from './entitlementTracker';
+import { markFunnel } from './funnel';
 
 const IOS_API_KEY = (import.meta.env.VITE_RC_IOS_KEY || '').trim();
 const ANDROID_API_KEY = (import.meta.env.VITE_RC_ANDROID_KEY || '').trim();
@@ -11,6 +15,11 @@ const ENTITLEMENT_ID = (import.meta.env.VITE_RC_ENTITLEMENT_ID || 'premium').tri
 
 let configured = false;
 let listeners = new Set();
+// Customer-info updates that arrive while (or just after) a restore runs are
+// the restore itself, not a new purchase.
+const RESTORE_WINDOW_MS = 15000;
+let restoringUntil = 0;
+let lastAttributes = '';
 
 function isNative() {
   return !!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.());
@@ -31,17 +40,56 @@ export function billingAvailable() {
   return isNative() && !!platformKey();
 }
 
-// Android: copy the Play install referrer (utm_* only) onto the RevenueCat
-// subscriber as $mediaSource / $campaign, so customers stop showing as
-// "No Attribution". Setting the same values again on later launches is a no-op.
-async function attachInstallReferrer() {
+async function pushAttributes(attributes) {
+  if (!configured || !Object.keys(attributes).length) return;
+  await Purchases.getCustomerInfo(); // subscriber must exist before setAttributes
+  await Purchases.setAttributes(attributes);
+}
+
+// Copies the install source onto the RevenueCat subscriber on every platform:
+// the Play install referrer (Android) and the stored kidsit.ai app link
+// (Universal Links / App Links, kidsit.ai/app?utm_...). Standard RevenueCat
+// names ($mediaSource, $campaign, $adGroup, $creative) plus app_store_ct, so
+// customers stop showing as "No Attribution". Call again after a new app link.
+// Pushing the same values again is skipped.
+export async function syncAttribution() {
+  if (!configured) return;
   try {
-    const attributes = referrerAttributes(await readInstallReferrer());
-    if (!Object.keys(attributes).length) return;
-    await Purchases.getCustomerInfo(); // subscriber must exist before setAttributes
-    await Purchases.setAttributes(attributes);
+    const attributes = attributionAttributes(resolveAttribution({
+      install: await readInstallReferrer(),
+      link: readAppLink(),
+    }));
+    const signature = JSON.stringify(attributes);
+    if (!Object.keys(attributes).length || signature === lastAttributes) return;
+    await pushAttributes(attributes);
+    lastAttributes = signature;
   } catch (err) {
-    console.log('[referrer] setAttributes failed', err?.message || String(err));
+    console.log('[attribution] setAttributes failed', err?.message || String(err));
+  }
+}
+
+// The screen that opened the paywall (first_moment, free_limit, add_child,
+// settings), as the RevenueCat attribute paywall_entry. The latest one wins,
+// so a purchase carries the entry that led to it.
+export async function setPaywallEntryAttribute(entry) {
+  try {
+    await pushAttributes(paywallEntryAttributes(entry));
+  } catch (err) {
+    console.log('[attribution] paywall_entry failed', err?.message || String(err));
+  }
+}
+
+// Every customer-info snapshot goes through here. A newly started trial or
+// subscription (in-app purchase, offer code, store-side or web purchase) is
+// reported to the funnel once; restores, sandbox purchases, renewals and
+// "already subscribed" updates are not. See entitlementTracker.js.
+function observeCustomerInfo(info, { restoring = false } = {}) {
+  try {
+    const active = info?.entitlements?.active?.[ENTITLEMENT_ID] || null;
+    const started = trackEntitlement(active, { restoring: restoring || Date.now() < restoringUntil });
+    if (started.step) markFunnel(started.step, { key: started.key });
+  } catch {
+    // Measurement must never break billing.
   }
 }
 
@@ -65,15 +113,17 @@ export async function initBilling(onUpdate) {
     // Apple Search Ads attribution (AdServices, no ATT prompt). iOS 14.3+; a failure must not block billing.
     if (platform() === 'ios') Purchases.enableAdServicesAttributionTokenCollection().catch(() => {});
     Purchases.addCustomerInfoUpdateListener((info) => {
+      observeCustomerInfo(info);
       const next = entitlementFromCustomerInfo(info);
       listeners.forEach((cb) => cb(next));
     });
     configured = true;
     attachAffiliateToRevenueCat();
-    attachInstallReferrer();
+    syncAttribution();
   }
   if (onUpdate) listeners.add(onUpdate);
   const { customerInfo } = await Purchases.getCustomerInfo();
+  observeCustomerInfo(customerInfo);
   return entitlementFromCustomerInfo(customerInfo);
 }
 
@@ -100,6 +150,7 @@ export function onBillingUpdate(cb) {
 export async function refreshEntitlement() {
   if (!billingAvailable()) return { entitled: false, productId: null, expiresAt: null, inTrial: false, willRenew: false };
   const { customerInfo } = await Purchases.getCustomerInfo();
+  observeCustomerInfo(customerInfo);
   return entitlementFromCustomerInfo(customerInfo);
 }
 
@@ -143,13 +194,20 @@ export async function getOfferings() {
 export async function purchasePackage(pkg) {
   if (!billingAvailable()) throw new Error('Purchases unavailable on this platform.');
   const { customerInfo } = await Purchases.purchasePackage({ aPackage: pkg });
+  observeCustomerInfo(customerInfo);
   return entitlementFromCustomerInfo(customerInfo);
 }
 
 export async function restorePurchases() {
   if (!billingAvailable()) throw new Error('Purchases unavailable on this platform.');
-  const { customerInfo } = await Purchases.restorePurchases();
-  return entitlementFromCustomerInfo(customerInfo);
+  restoringUntil = Date.now() + RESTORE_WINDOW_MS;
+  try {
+    const { customerInfo } = await Purchases.restorePurchases();
+    observeCustomerInfo(customerInfo, { restoring: true });
+    return entitlementFromCustomerInfo(customerInfo);
+  } finally {
+    restoringUntil = Date.now() + RESTORE_WINDOW_MS;
+  }
 }
 
 export async function presentCodeRedemptionSheet() {
