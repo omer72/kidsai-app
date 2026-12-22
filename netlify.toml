@@ -6,7 +6,5 @@
 [functions]
   node_bundler = "esbuild"
 
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/:splat"
-  status = 200
+# /api/guidance and /api/transcribe are routed by each function's own
+# `config.path`, with its per-IP rate limit (see netlify/functions/*.js).
