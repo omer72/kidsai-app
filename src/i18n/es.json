@@ -88,11 +88,11 @@
     "features": {
       "trackEveryChild": {
         "title": "Cada hijo, su propio perfil",
-        "body": "Cada hijo tiene su propio perfil."
+        "body": "La versión gratis incluye un hijo. Premium añade hijos ilimitados, cada uno con su propio perfil."
       },
-      "patternDetection": {
-        "title": "Memoria de momentos anteriores",
-        "body": "Los momentos anteriores de cada hijo entran en la siguiente respuesta, incluido lo que no ayudó."
+      "summary": {
+        "title": "Resumen diario y semanal",
+        "body": "Un resumen de los momentos de cada hijo y de lo que ayudó, creado en este dispositivo."
       },
       "private": {
         "title": "Privado. Siempre.",
@@ -135,7 +135,7 @@
     "promoCodeUnavailable": "Los códigos promocionales solo pueden canjearse en la versión de App Store.",
     "promoCodeUnavailableWeb": "Los códigos promocionales se canjean en la app de iOS o Android.",
     "notice": {
-      "freeLimit": "Ya usaste tus respuestas gratis. Elige un plan para continuar."
+      "digest": "Los resúmenes diarios y semanales son parte de Premium. Gratis para un hijo, sin límite de tiempo (orientación e historial incluidos)."
     }
   },
   "flowA": {
@@ -323,9 +323,10 @@
     "aboutBody2": "La app no diagnostica, ni trata, ni reemplaza la atención de un profesional cualificado. Si te preocupa la seguridad, el desarrollo o la salud mental de tu hijo — o la tuya — habla con un pediatra, terapeuta u otro profesional con licencia. En una emergencia, contacta a los servicios locales de emergencia.",
     "aboutBody3": "La orientación es generada por un modelo de IA y a veces puede ser incompleta o incorrecta. Tú conoces a tu hijo mejor que nadie — confía en tu criterio.",
     "privacyLabel": "Privacidad y estadísticas",
-    "digestToggle": "Resumen semanal",
+    "digestToggle": "Resumen diario / semanal",
     "digestHintOff": "Desactivado. Un resumen puede aparecer en la app cuando lo actives. No se envía nada.",
     "digestHintOn": "Activado. Se crea en este dispositivo para el niño que tienes abierto. Puedes apagarlo cuando quieras.",
+    "digestPremium": "Parte de Premium. Gratis: orientación e historial ilimitados para un hijo.",
     "digestCadence": "Cada cuánto",
     "cadenceWeek": "Semanal",
     "cadenceDay": "Diario",
@@ -591,7 +592,7 @@
     "nudgeTitle": "¿Compartir un resumen anónimo?",
     "nudgeBody": "Una sola pregunta. Solo recuentos, salvo que añadas una valoración o una nota. Puedes decir que no y no volveremos a preguntar."
   },
-  "free": {
-    "left": "Respuestas gratis restantes: {{count}}"
+  "errors": {
+    "fairUse": "Muchas solicitudes en poco tiempo. Inténtalo de nuevo más tarde."
   }
 }

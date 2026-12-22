@@ -38,6 +38,9 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
   const [explainOpen, setExplainOpen] = useState(false);
   const [notifNote, setNotifNote] = useState('');
   const digest = digestConfig(settings);
+  // The summary is Premium: off for free users even if it was on before.
+  const entitled = !!billing?.entitled;
+  const digestOn = entitled && digest.enabled;
   const native = isNativeApp();
 
   const pushSchedule = (next, lang) => {
@@ -98,7 +101,7 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
             <Icon.Chevron s={14} c={tokens.ink3}/>
           </button>
         ) : (
-          <button onClick={onOpenUpgrade} style={{
+          <button onClick={() => onOpenUpgrade('settings')} style={{
             width: '100%', padding: '14px 16px', borderRadius: 14, cursor: 'pointer',
             background: tokens.ink, color: '#fff', border: 'none', textAlign: 'start',
             display: 'flex', alignItems: 'center', gap: 12,
@@ -163,7 +166,7 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
           value={getLanguage()?.split('-')[0] || 'en'}
           onChange={(v) => {
             setLanguage(v);
-            if (digest.enabled && native) pushSchedule(settings, v);
+            if (digestOn && native) pushSchedule(settings, v);
           }}
           options={[
             { value: 'en', label: t('settings.languageEn') },
@@ -191,15 +194,15 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0, ...tokens.type.bodySm, color: tokens.ink2 }}>
             <div style={{ fontWeight: 650, color: tokens.ink, marginBottom: 4 }}>{t('settings.digestToggle')}</div>
-            {digest.enabled ? t('settings.digestHintOn') : t('settings.digestHintOff')}
+            {digestOn ? t('settings.digestHintOn') : entitled ? t('settings.digestHintOff') : t('settings.digestPremium')}
           </div>
           <Toggle
-            on={digest.enabled}
+            on={digestOn}
             label={t('settings.digestToggle')}
-            onClick={() => setDigest({ enabled: !digest.enabled })}
+            onClick={() => (entitled ? setDigest({ enabled: !digest.enabled }) : onOpenUpgrade('digest'))}
           />
         </div>
-        {digest.enabled && (
+        {digestOn && (
           <div style={{ marginTop: 12 }}>
             <div style={{ ...tokens.type.bodySm, color: tokens.ink3, marginBottom: 6 }}>{t('settings.digestCadence')}</div>
             <Segmented
@@ -264,7 +267,7 @@ export function SettingsScreen({ settings, setSettings, onClearData, billing, in
             <div style={{ flex: 1, minWidth: 0, ...tokens.type.bodySm, color: tokens.ink2 }}>
               <div style={{ fontWeight: 650, color: tokens.ink, marginBottom: 4 }}>{t('settings.shareToggle')}</div>
               {settings.shareInsights ? t('settings.shareHintOn') : t('settings.shareHintOff')}
-              {!digest.enabled && (
+              {!digestOn && (
                 <div style={{ marginTop: 6 }}>{t('settings.shareNeedsDigest')}</div>
               )}
             </div>

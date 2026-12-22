@@ -1,6 +1,14 @@
 import OpenAI from 'openai';
 import { requireEntitlement } from '../lib/entitlement.js';
 
+// Served only at /api/transcribe: with a custom path, Netlify no longer serves the
+// default /.netlify/functions/transcribe URL, so this per-IP fair-use limit (429)
+// cannot be bypassed. Max 2 code-based rate-limit rules on the smaller plans.
+export const config = {
+  path: '/api/transcribe',
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};
+
 export const DEFAULT_TRANSCRIBE_MODEL = 'gpt-transcribe';
 export const DEFAULT_TRANSCRIBE_FALLBACK_MODEL = 'whisper-1';
 export const TRANSCRIBE_LANGUAGE_HINTS = Object.freeze(['en', 'he', 'es']);
