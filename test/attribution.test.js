@@ -49,7 +49,8 @@ test('bad values are dropped, not sent', () => {
 });
 
 test('paywall_entry is a closed list', () => {
-  assert.deepEqual(paywallEntryAttributes('first_moment'), { paywall_entry: 'first_moment' });
+  assert.deepEqual(paywallEntryAttributes('digest'), { paywall_entry: 'digest' });
+  assert.deepEqual(paywallEntryAttributes('free_limit'), {});
   assert.deepEqual(paywallEntryAttributes('SETTINGS'), { paywall_entry: 'settings' });
   assert.deepEqual(paywallEntryAttributes('somewhere'), {});
   assert.deepEqual(paywallEntryAttributes(undefined), {});

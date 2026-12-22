@@ -68,7 +68,7 @@ export async function syncAttribution() {
   }
 }
 
-// The screen that opened the paywall (first_moment, free_limit, add_child,
+// The screen that opened the paywall (add_child, digest,
 // settings), as the RevenueCat attribute paywall_entry. The latest one wins,
 // so a purchase carries the entry that led to it.
 export async function setPaywallEntryAttribute(entry) {
