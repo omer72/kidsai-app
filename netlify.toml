@@ -10,3 +10,9 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
+  # Fair use per IP for guidance + transcription (429 when hit). A voice moment is 2 calls.
+  # shortcut: /.netlify/functions/* is not covered; move to per-function config.path + rateLimit if abused.
+  [redirects.rate_limit]
+    window_limit = 20
+    window_size = 60
+    aggregate_by = ["ip", "domain"]
