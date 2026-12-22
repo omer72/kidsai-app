@@ -65,14 +65,14 @@ FEATURES
 • Two flow styles: guided (one question at a time) or dense (all on one page)
 • Three themes: warm cream, clinical blue, dusk navy
 
-START FREE — YOUR FIRST 3 ANSWERS
-Your first 3 guidance answers are free, with no account needed. Describe a hard moment by voice or text and get a calm plan in about 10 seconds. After your 3 free answers, continued guidance requires a Premium subscription.
+FREE FOR ONE CHILD
+Free for one child, with no time limit and no account needed: unlimited guidance answers by voice or text, plus that child's history and memory. Premium adds unlimited children and a daily or weekly summary. Describe a hard moment and get a calm plan in about 10 seconds.
 
 SUBSCRIPTION
 • Kidsit AI Premium Yearly — $59.99/year
 • Kidsit AI Premium Monthly — $9.99/month
 
-Premium gives you unlimited moments and guidance, a profile and memory for each child, and the full history of what helped. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
+Premium adds unlimited children, each with their own profile, history and memory, and a daily or weekly summary of each child's moments. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
 
 IMPORTANT
 Kidsit AI is not a medical or psychological service. It is a reflective parenting companion. It does not diagnose, treat, or replace care from a qualified professional. If you're worried about your child's safety, development, or mental health — or your own — please speak with a pediatrician, therapist, or licensed clinician.
