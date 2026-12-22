@@ -18,7 +18,8 @@ iOS **1.0.22 (24)**. Android **1.0.22 (27)**.
 - **Funnel: `trial_started` / `subscription_started`.** Sent when a newly granted RevenueCat entitlement appears (PR #25). The entitlement's `periodType` decides trial vs paid.
 - **Restores are not counted.** Restores, "already subscribed" updates, renewals, sandbox / TestFlight purchases and purchases older than the install baseline no longer send a purchase step. `purchase` stays only so a step left pending by an older build still flushes.
 - **RevenueCat attribution attributes on iOS and Android.** `$mediaSource`, `$campaign`, `$adGroup`, `$creative` and `app_store_ct`, taken from the Play install referrer (Android) or a kidsit.ai Universal / App Link. `paywall_entry` is set when the paywall opens. No user ID and no PII.
-- **Free-tier copy cleanup (PR #26).** The paywall and store text no longer claim a trial period or unlimited children, and now follow the canonical free-tier message: the first 3 guidance answers are free, no account needed; after that, new guidance requires Premium. Store screenshot 05 was recaptured and re-rendered to match.
+- **Free for one child (PR #28).** Free now covers one child with unlimited guidance and full history, no account needed. The 3-answer limit, the "N free answers left" pill and the paywall after the first answer are gone. Premium adds more children and the daily/weekly summary. The paywall opens only for a Premium feature: adding a second child (`add_child`), the summary (`digest`, new funnel entry) or Settings (`settings`). The server keeps a daily fair-use cap (`FAIR_USE_DAILY_CAP`, default 50, RevenueCat attribute `guidance_daily`) and answers 429 over it, not the paywall.
+- **Free-tier copy cleanup (PR #26).** The paywall and store text no longer claim a trial period. Store screenshot 05 must be re-rendered for the free-for-one-child copy.
 
 ---
 
