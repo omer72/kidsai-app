@@ -316,3 +316,13 @@ test('no [auth] log in the entitlement module interpolates the user id', async (
     assert.equal(/\$\{uid\}|\buid\b/.test(line), false, line);
   }
 });
+
+test('each function is served only at its /api path, with a per-IP rate limit; no /api redirect', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const name of ['guidance', 'transcribe']) {
+    const { config } = await import(`../netlify/functions/${name}.js`);
+    assert.equal(config.path, `/api/${name}`, name);
+    assert.deepEqual(config.rateLimit, { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] }, name);
+  }
+  assert.doesNotMatch(readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8'), /\[\[redirects\]\]/);
+});

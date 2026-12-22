@@ -4,6 +4,14 @@ import { buildGuidanceRequest, recentGuidanceHistory } from '../../src/guidanceR
 import { normalizeGuidance } from '../../src/taxonomy.js';
 import { checkAccess, recordUse } from '../lib/entitlement.js';
 
+// Served only at /api/guidance: with a custom path, Netlify no longer serves the
+// default /.netlify/functions/guidance URL, so this per-IP fair-use limit (429)
+// cannot be bypassed. Max 2 code-based rate-limit rules on the smaller plans.
+export const config = {
+  path: '/api/guidance',
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};
+
 export const DEFAULT_GUIDANCE_MODEL = 'gpt-6-luna';
 export const DEFAULT_GUIDANCE_REASONING_EFFORT = 'none';
 export const DEFAULT_GUIDANCE_MAX_COMPLETION_TOKENS = 2500;
