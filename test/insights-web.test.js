@@ -10,7 +10,7 @@ import { syncDigestNotification } from '../src/notifications.js';
 const SHARE = 'Share anonymous insights';
 const SEND = 'Send to Kidsit to improve';
 const JSON_LABEL = 'Show the JSON';
-const DIGEST = 'Weekly digest';
+const DIGEST = 'Daily / weekly summary';
 const FRIDAY = 'Friday';
 
 function installCapacitor(cap) {
@@ -42,7 +42,7 @@ async function screens() {
   };
 }
 
-function settingsProps() {
+function settingsProps({ entitled = true } = {}) {
   return {
     settings: {
       theme: 'warm',
@@ -54,7 +54,7 @@ function settingsProps() {
     },
     setSettings: () => {},
     onClearData: () => {},
-    billing: { entitled: false },
+    billing: { entitled },
     inTrial: false,
     onOpenSubscription: () => {},
     onOpenUpgrade: () => {},
@@ -115,6 +115,14 @@ test('on web, share UI is absent, the digest stays, and send never calls fetch',
   assert.equal(shareHtml, '');
   assert.equal(shareHtml.includes(JSON_LABEL), false);
   assert.equal(calls, 0);
+});
+
+test('free tier: the summary shows as Premium and off, even if it was on before', async () => {
+  const { SettingsScreen } = await screens();
+  const html = renderToStaticMarkup(createElement(SettingsScreen, settingsProps({ entitled: false })));
+  assert.equal(html.includes(DIGEST), true);
+  assert.equal(html.includes('Part of Premium'), true);
+  assert.equal(html.includes('Weekly'), false); // no cadence controls
 });
 
 test('on native, share UI and the insights POST stay available', async () => {

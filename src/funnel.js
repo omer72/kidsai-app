@@ -36,8 +36,17 @@ export const FUNNEL_STEPS = Object.freeze([
   'moment_rated',
   'paywall_shown',
   'paywall_dismissed',
-  'purchase',
+  'purchase', // 1.0.21 and older only; newer builds send the two steps below
+  'review_requested',
+  'trial_started',
+  'subscription_started',
 ]);
+
+// Money steps. Reported once per started trial or subscription (a key from
+// entitlementTracker.js), not once per install, and also from installs that
+// onboarded before the funnel existed (legacy), since a trial there is still
+// a trial. Everything else stays once per install.
+export const REPEATABLE_FUNNEL_STEPS = Object.freeze(['trial_started', 'subscription_started']);
 
 const KEY = 'kidai.funnel.v1';
 // Two or three numeric parts. 1.0.14 stays 1.0.14; a two-part string still passes.
@@ -45,9 +54,8 @@ const VERSION_RE = /^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/;
 
 // Screens that open the paywall. First open in an install is the one recorded.
 export const PAYWALL_ENTRIES = Object.freeze([
-  'first_moment', // first finished moment, not subscribed
-  'free_limit', // free answers used up, or the server returned 403
   'add_child', // another child, without an entitlement
+  'digest', // daily/weekly summary, without an entitlement
   'settings', // upgrade from Settings
 ]);
 
@@ -67,7 +75,8 @@ function writeState(storage, state) {
 }
 
 // Call once at launch, before any markFunnel. An install that finished
-// onboarding on an earlier version is marked legacy and never reports.
+// onboarding on an earlier version is marked legacy and never reports, except
+// the money steps (REPEATABLE_FUNNEL_STEPS).
 export function initFunnel({ existingInstall = false, storage = globalThis.localStorage } = {}) {
   if (!storage) return;
   try {
@@ -81,10 +90,19 @@ export function initFunnel({ existingInstall = false, storage = globalThis.local
 // Pure: marks `step` as pending unless it was already recorded.
 // `extra.entry` is kept for paywall_shown. A later call does not replace it.
 export function planFunnelStep(state, step, extra) {
-  if (state.legacy) return { state, changed: false };
   if (!FUNNEL_STEPS.includes(step)) return { state, changed: false };
-  if (state.steps?.[step]) return { state, changed: false };
+  const repeatable = REPEATABLE_FUNNEL_STEPS.includes(step);
+  if (state.legacy && !repeatable) return { state, changed: false };
+  const key = repeatable && extra?.key ? String(extra.key) : '';
+  if (key) {
+    // Same start seen again, or a different start while one is still unsent
+    // (the counter moves once either way).
+    if (state.keys?.[step] === key || state.steps?.[step] === 'pending') return { state, changed: false };
+  } else if (state.steps?.[step]) {
+    return { state, changed: false };
+  }
   const next = { ...state, steps: { ...state.steps, [step]: 'pending' } };
+  if (key) next.keys = { ...(state.keys || {}), [step]: key };
   const entry = step === 'paywall_shown' ? normalizePaywallEntry(extra?.entry) : null;
   if (entry) next.entries = { ...(state.entries || {}), [step]: entry };
   return { state: next, changed: true };
@@ -191,12 +209,12 @@ export async function flushFunnel({
   try { return await flushing; } finally { flushing = null; }
 }
 
-// Records a step once per install and tries to send it. Never throws and is
+// Records a step once per install (money steps: once per options.key) and tries to send it. Never throws and is
 // safe to call without awaiting.
 export function markFunnel(step, options = {}) {
   const storage = options.storage ?? globalThis.localStorage;
   if (!storage) return Promise.resolve({ sent: [] });
-  const planned = planFunnelStep(readState(storage), step, { entry: options.entry });
+  const planned = planFunnelStep(readState(storage), step, { entry: options.entry, key: options.key });
   if (planned.changed) writeState(storage, planned.state);
   return flushFunnel({ ...options, storage }).catch(() => ({ sent: [] }));
 }

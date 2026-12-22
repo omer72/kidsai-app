@@ -14,7 +14,7 @@ Character counts are JavaScript string length (UTF-16 code units), which is how 
 ```
 Your first 3 answers are free. Open the app, tell Kidsit what happened, and get guidance before you see any subscription screen. The subscription screen now appears once, after your first answer, and you can close it and keep going.
 
-The home screen shows how many free answers you have left. When they run out, the subscription screen opens instead of an error. Premium starts with a 7-day free trial for new subscribers.
+The home screen shows how many free answers you have left. When they run out, the subscription screen opens instead of an error. Your first 3 guidance answers are free, no account needed. After that, new guidance requires Premium.
 
 Guidance and voice transcription now run on newer OpenAI models.
 
@@ -30,7 +30,7 @@ After the first moment you mark as helpful, the app may ask you for a rating.
 ```
 3 התשובות הראשונות בחינם. פותחים את האפליקציה, מספרים מה קרה, ומקבלים הנחיה לפני שרואים מסך מנוי כלשהו. מסך המנוי מופיע עכשיו פעם אחת, אחרי התשובה הראשונה, ואפשר לסגור אותו ולהמשיך.
 
-במסך הבית רואים כמה תשובות חינם נשארו. כשהן נגמרות, נפתח מסך המנוי במקום הודעת שגיאה. Premium מתחיל ב-7 ימי ניסיון חינם למנויים חדשים.
+במסך הבית רואים כמה תשובות חינם נשארו. כשהן נגמרות, נפתח מסך המנוי במקום הודעת שגיאה. 3 תשובות ההדרכה הראשונות בחינם, בלי הרשמה. אחר כך, הדרכה חדשה דורשת Premium.
 
 ההנחיה והתמלול של ההקלטות עובדים עכשיו על מודלים חדשים יותר של OpenAI.
 

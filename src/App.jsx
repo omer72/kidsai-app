@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { applyTheme, applyFontSize, tokens, fs } from './theme';
 import { loadSettings, saveSettings, loadKids, saveKids, loadHistory, appendHistory, updateHistoryEntry, clearAll, loadDigestMeta, saveDigestMeta } from './storage';
-import { AccessError, getGuidance, hasApiKey } from './openai';
+import { getGuidance, hasApiKey } from './openai';
 import { normalizeGuidance } from './taxonomy';
-import { aggregateDigest, digestConfig, noteDigestOpened } from './digest';
-import { cancelDigestNotification } from './notifications';
-import { initBilling, offUpdate, refreshEntitlement, billingAvailable } from './billing';
+import { aggregateDigest, digestConfig, noteDigestOpened, notificationBody } from './digest';
+import { cancelDigestNotification, syncDigestNotification } from './notifications';
+import { initBilling, offUpdate, refreshEntitlement, billingAvailable, setPaywallEntryAttribute, syncAttribution } from './billing';
 import { InAppReview } from '@capacitor-community/in-app-review';
 import { demoResponse, INTAKE_QUESTIONS } from './constants';
 import { Icon } from './components/Icons';
@@ -104,6 +104,15 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
     }
   }, [entitled, activeKidId, visibleKids]);
 
+  // Daily/weekly summary is Premium. Installs that turned it on before the
+  // change, and lapsed subscribers, keep the setting but get no reminder;
+  // it comes back when Premium does.
+  useEffect(() => {
+    if (!entitled) { cancelDigestNotification(); return; }
+    const cfg = digestConfig(settings);
+    if (cfg.enabled) syncDigestNotification({ ...cfg, body: notificationBody(cfg.cadence, i18n.language) });
+  }, [entitled]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const activeKid = useMemo(() => visibleKids.find((k) => k.id === activeKidId) || visibleKids[0], [visibleKids, activeKidId]);
   const FlowComponent = settings.flow === 'B' ? FlowB : FlowA;
 
@@ -117,36 +126,20 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
     return new Promise((resolve) => setConsentRequest({ resolve }));
   };
 
-  // Free answers left, as last reported by the server. Null when unknown
-  // (subscriber, first run, or the server gate is not enforced).
-  const freeRemaining = typeof settings.freeRemaining === 'number' ? settings.freeRemaining : null;
-
+  // Free tier: one child, unlimited answers. The paywall opens only for a
+  // Premium feature (another child, the summary) or from Settings.
   const openPaywall = (source) => {
-    setPaywallNotice(source === 'free_limit' ? 'freeLimit' : null);
+    setPaywallNotice(source === 'digest' ? 'digest' : null);
     setPaywallOpen(true);
     markFunnel('paywall_shown', { entry: source });
+    setPaywallEntryAttribute(source);
   };
   const closePaywall = () => {
     setPaywallOpen(false);
     markFunnel('paywall_dismissed');
   };
 
-  // Free answers used up: open the paywall before the parent records or
-  // types a story the server would turn away.
-  const ensureAccess = () => {
-    if (entitled || freeRemaining !== 0) return true;
-    openPaywall('free_limit');
-    return false;
-  };
-
-  // The server said "subscription required" (403).
-  const accessDenied = () => {
-    if (freeRemaining !== 0) setSettings((prev) => ({ ...prev, freeRemaining: 0 }));
-    openPaywall('free_limit');
-  };
-
   const submit = async ({ story, ctx }) => {
-    if (!ensureAccess()) return;
     if (!(await ensureConsent())) return;
     setFlowState({ stage: 'thinking', story, ctx, response: null, error: null });
     markFunnel('moment_sent');
@@ -155,9 +148,6 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       if (hasApiKey()) {
         const result = await getGuidance({ story, ctx, kid: activeKid, history });
         response = normalizeGuidance(result.guidance);
-        if (result.freeRemaining !== freeRemaining) {
-          setSettings((prev) => ({ ...prev, freeRemaining: result.freeRemaining }));
-        }
       } else {
         await new Promise((r) => setTimeout(r, 1800));
         response = normalizeGuidance(demoResponse(i18n.language));
@@ -165,13 +155,6 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       markFunnel('answer_received');
       setFlowState((s) => ({ ...s, stage: 'response', response }));
     } catch (err) {
-      if (err instanceof AccessError) {
-        // Subscription required: not an error to show. Back to compose, with
-        // the paywall on top.
-        setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
-        accessDenied();
-        return;
-      }
       console.error('OpenAI error:', err);
       setFlowState((s) => ({ ...s, stage: 'response', error: err.message || 'Something went wrong' }));
     }
@@ -221,22 +204,20 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       const positive = rating === 'better' || rating === 'great';
       const reviewUses = (settings.reviewUses || 0) + (positive ? 1 : 0);
       const native = !!(window.Capacitor?.isNativePlatform?.());
-      // The first paywall now comes after the first finished moment, not
-      // before the app has shown anything. Once per install, never for a
-      // subscriber, and never stacked on the review prompt: when both are
-      // due the paywall goes first and the review waits for a later save.
-      const showIntroPaywall = !entitled && !settings.introPaywallShown;
-      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native && !showIntroPaywall;
-      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk || showIntroPaywall) {
+      const shouldAsk = positive && reviewUses >= REVIEW_AFTER_POSITIVE && !settings.askedForReview && native;
+      if (reviewUses !== (settings.reviewUses || 0) || shouldAsk) {
         setSettings((prev) => ({
           ...prev,
           reviewUses,
           askedForReview: prev.askedForReview || shouldAsk,
-          introPaywallShown: prev.introPaywallShown || showIntroPaywall,
         }));
       }
-      if (shouldAsk) InAppReview.requestReview().catch(() => {});
-      if (showIntroPaywall) openPaywall('first_moment');
+      // "Requested" means we asked the OS; Apple/Google may still decide not
+      // to show their dialog, so this does not prove the user saw a prompt.
+      if (shouldAsk) {
+        markFunnel('review_requested');
+        InAppReview.requestReview().catch(() => {});
+      }
     }
     setFlowState({ stage: 'compose', story: '', ctx: null, response: null, error: null });
   };
@@ -281,7 +262,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
       );
     } else if (flowState.stage === 'followup') {
       content = <FollowupScreen kid={activeKid} onDone={closeMoment}/>;
-    } else if (digestOpen && activeKid) {
+    } else if (digestOpen && activeKid && entitled) {
       content = (
         <DigestScreen
           kid={activeKid}
@@ -309,18 +290,13 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
                 empty={digestAgg.total === 0}
                 isNew={digestMeta.lastShownPeriod?.[activeKid.id] !== digestAgg.windowKey}
                 onOpen={() => {
+                  if (!entitled) { openPaywall('digest'); return; }
                   const noted = noteDigestOpened(digestMeta, activeKid.id, digestAgg.windowKey);
                   if (noted.openedNew) setDigestMeta(noted.meta);
                   setDigestOpen(true);
                 }}
               />
             </div>
-          )}
-          {!entitled && freeRemaining !== null && freeRemaining > 0 && (
-            <div data-free-left style={{
-              padding: '8px 20px 0', textAlign: 'center',
-              fontFamily: tokens.sans, fontSize: fs(12), color: tokens.ink3,
-            }}>{t('free.left', { count: freeRemaining })}</div>
           )}
           {activeKid && !activeKid.intake && !settings.intakePromptDismissed && history.some((h) => h.kidId === activeKid.id) && (
             // After the first answer: the intake makes the next ones more focused.
@@ -379,8 +355,6 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           onSubmit={submit}
           onAddKid={() => setTab('kids')}
           ensureConsent={ensureConsent}
-          ensureAccess={ensureAccess}
-          onAccessDenied={accessDenied}
         />
         </>
       );
@@ -431,7 +405,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
           settings={settings} setSettings={setSettings} onClearData={onClearData}
           billing={billing} inTrial={inTrial}
           onOpenSubscription={() => setSubscriptionOpen(true)}
-          onOpenUpgrade={() => openPaywall('settings')}
+          onOpenUpgrade={openPaywall}
         />
       );
     }
@@ -473,7 +447,10 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
             notice={paywallNotice ? t(`paywall.notice.${paywallNotice}`) : null}
             onClose={closePaywall}
             onStart={closePaywall}
-            onPurchased={(next) => { markFunnel('purchase'); onBillingChange(next); setPaywallOpen(false); }}
+            // trial_started / subscription_started come from billing.js, which sees
+            // every new entitlement once. onPurchased also runs for restores and
+            // for "already subscribed" updates, so it must not count anything.
+            onPurchased={(next) => { onBillingChange(next); setPaywallOpen(false); }}
           />
         </div>
       )}
@@ -583,6 +560,7 @@ export function App() {
             seenUrl = '';
             return;
           }
+          syncAttribution();
         }
         if (navigate && !launchRequested) {
           launchRequested = true;

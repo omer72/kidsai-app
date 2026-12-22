@@ -216,7 +216,7 @@ export function PaywallScreen({ mode = 'upgrade', onStart, onClose, onTrialStart
         }}>
           {[
             { t: t('paywall.features.trackEveryChild.title'), s: t('paywall.features.trackEveryChild.body') },
-            { t: t('paywall.features.patternDetection.title'), s: t('paywall.features.patternDetection.body') },
+            { t: t('paywall.features.summary.title'), s: t('paywall.features.summary.body') },
             { t: t('paywall.features.private.title'), s: t('paywall.features.private.body') },
           ].map((f, i, features) => (
             <div key={i} style={{

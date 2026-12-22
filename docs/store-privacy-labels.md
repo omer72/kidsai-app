@@ -69,9 +69,9 @@ Not in the body: RevenueCat id, device or install id, child data, story or guida
 
 `InstallReferrerPlugin` reads the Play install referrer string once. `src/installReferrer.js` keeps only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` (click ids such as `gclid` are dropped) and `src/billing.js` writes them to the RevenueCat subscriber as `$mediaSource`, `$campaign`, `$adGroup`, `$creative`. That makes the install campaign **linked** to the RevenueCat id. iOS has no equivalent.
 
-### Free answers counter (server, 1.0.14)
+### Daily answers counter (server, free-for-one-child build)
 
-`netlify/lib/entitlement.js` keeps `free_moments_used` (a number) on the RevenueCat subscriber and returns what is left in the `X-Free-Remaining` response header.
+`netlify/lib/entitlement.js` keeps `guidance_daily` (`YYYY-MM-DD:n`, today's answer count for a non-subscriber) on the RevenueCat subscriber for the daily fair-use cap. Subscribers are not counted. Older builds wrote `free_moments_used` (a number); it stays on existing subscribers and is no longer read. The `X-Free-Remaining` header is gone.
 
 ### Purchases and affiliate
 
@@ -96,7 +96,7 @@ Apple’s “linked” question means the data is associated with an identity (a
 | Anonymous insights (counts, approaches, rating, note, language, platform, app version `"1.0"`, ISO week) | **No.** No identifier is sent. `credentials` is `omit`. | **No.** Purpose is to improve Kidsit. Not ads. |
 | Funnel steps (step, platform, language, full store version, Android `utm_source`, and on `paywall_shown` the screen that opened it) | **No.** No identifier is sent, and the server keeps only daily counters. | **No.** First-party product analytics. |
 | Android install campaign (`utm_*` on the RevenueCat subscriber) | **Yes.** It is stored on the RevenueCat id. | **No.** It measures Kidsit’s own channels and is not combined with other companies’ data. |
-| Free-answers counter (`free_moments_used`) | **Yes.** It is stored on the RevenueCat id. | **No.** |
+| Daily answers counter (`guidance_daily`; older `free_moments_used`) | **Yes.** It is stored on the RevenueCat id. | **No.** |
 
 The public policy says guidance prompts are not stored, recordings are not kept, and the RevenueCat id is not part of the text sent to the model. That is what `netlify/functions/guidance.js` does, apart from an optional `DEBUG_PROMPTS` log. It does not de-identify the request before Kidsit’s function receives it, so the App Store answer for those types is still **linked: Yes**.
 
@@ -169,7 +169,7 @@ If the store binary sets `VITE_IA_COMPANY_CODE`, say so before submitting. This 
 | Personal info → Name | Yes (the open child’s name, on a guidance request) | No | The parent can decline AI consent. Guidance does not run without this send. | App functionality |
 | Personal info → User IDs | Yes (RevenueCat app user id) | No | Sent when native billing is configured | App functionality |
 | Personal info → Other info | Yes (birth date, age, gender, new-sibling flag, profile notes, intake) | No | Same consent gate as guidance | App functionality |
-| Financial info → Purchase history | Yes (subscription state via RevenueCat and the store) | No | A subscription is optional. The first 3 answers are free. | App functionality |
+| Financial info → Purchase history | Yes (subscription state via RevenueCat and the store) | No | A subscription is optional. Free for one child, with unlimited answers. | App functionality |
 | Audio → Voice or sound recordings | Yes | No | The parent can type instead of recording | App functionality |
 | App activity → App interactions | Yes (funnel steps without an identifier; the free-answers counter and the Android install campaign `utm_*` values on the RevenueCat subscriber; optional insight counts, approach counts, 1–5 rating) | No | Required. Funnel steps and the free-answers counter are always collected (a build with `VITE_FUNNEL_URL=off` sends no funnel steps). Insights stay off by default, and each send is confirmed. | App functionality (free-answers counter), Analytics (funnel steps, install campaign, insights) |
 | App activity → Other user-generated content | Yes (story, recent-moment text, and the optional insight note) | No | Guidance is consent-gated. The note is off unless the parent includes it. | App functionality, and Analytics for the insight note |
@@ -187,7 +187,7 @@ Play has no separate “linked” toggle. Use the table in “Linked to the user
 - **App Store → Usage Data → Product Interaction:** now also the funnel steps and the free-answers counter. Purposes Analytics and App Functionality. Linked **Yes**, because the free-answers counter sits on the RevenueCat id and Apple takes one linked answer per type (same reasoning as discrepancy 2). Still not tracking.
 - **App Store, iOS install source:** nothing to declare. The install referrer is Android only.
 - **Play → App activity → App interactions:** now required, not optional: funnel steps and the free-answers counter are always collected. Insights stay optional. The Android install campaign (`utm_*` values on the RevenueCat subscriber) is declared here too, as campaign attribution for Analytics. It is not a device or advertising id, so "Do not declare … device or other IDs" stays true.
-- **Privacy policy (kidsit.ai/privacy, both languages):** the section "App usage counts, install source and free answers" covers all three.
+- **Privacy policy (kidsit.ai/privacy, both languages):** the section "App usage counts, install source and daily answers" covers all three (renamed in kidsit-website#112; before that it was "...and free answers").
 - **In-app AI consent text:** only the model names changed (`gpt-transcribe` for voice, `gpt-6-luna` for guidance). None of the new data goes to OpenAI.
 
 ## Discrepancies

@@ -61,15 +61,15 @@ test('app_version keeps a patch and still accepts major.minor', () => {
 });
 
 test('paywall_shown names the screen and does not replace the install source', () => {
-  assert.deepEqual([...PAYWALL_ENTRIES], ['first_moment', 'free_limit', 'add_child', 'settings']);
-  assert.equal(normalizePaywallEntry(' First_Moment '), 'first_moment');
+  assert.deepEqual([...PAYWALL_ENTRIES], ['add_child', 'digest', 'settings']);
+  assert.equal(normalizePaywallEntry(' Add_Child '), 'add_child');
   assert.equal(normalizePaywallEntry('onboarding'), null);
   const shown = funnelBody({
     step: 'paywall_shown', platform: 'android', lang: 'he', appVersion: '1.0.14',
-    source: 'kidsit.ai', entry: 'first_moment',
+    source: 'kidsit.ai', entry: 'add_child',
   });
   assert.equal(shown.source, 'kidsit.ai');
-  assert.equal(shown.entry, 'first_moment');
+  assert.equal(shown.entry, 'add_child');
   assert.equal(shown.app_version, '1.0.14');
   const other = funnelBody({ step: 'purchase', source: 'kidsit.ai', entry: 'settings' });
   assert.equal(other.entry, undefined);
@@ -83,7 +83,7 @@ test('a flush keeps the install source and sends the screen only on paywall_show
   initFunnel({ storage });
   const { fetchImpl, calls } = recordingFetch();
   await markFunnel('onboarding_done', { ...NATIVE, storage, fetchImpl });
-  await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'free_limit' });
+  await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'digest' });
   await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'settings' });
   const byStep = Object.fromEntries(calls.map((c) => [c.body.step, c.body]));
   assert.equal(byStep.onboarding_done.app_version, '1.0.14');
@@ -91,7 +91,7 @@ test('a flush keeps the install source and sends the screen only on paywall_show
   assert.equal(byStep.onboarding_done.entry, undefined);
   assert.equal(byStep.paywall_shown.app_version, '1.0.14');
   assert.equal(byStep.paywall_shown.source, 'kidsit.ai');
-  assert.equal(byStep.paywall_shown.entry, 'free_limit');
+  assert.equal(byStep.paywall_shown.entry, 'digest');
   assert.equal(calls.filter((c) => c.body.step === 'paywall_shown').length, 1);
 });
 
@@ -123,6 +123,15 @@ test('source is a short lowercase token or nothing', () => {
   assert.equal(normalizeFunnelSource('a'.repeat(41)), null);
   assert.equal(normalizeFunnelSource('x@y.z'), null);
   assert.equal(normalizeFunnelSource(null), null);
+});
+
+test('review_requested is a valid step and is sent once', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ storage });
+  await markFunnel('review_requested', { ...NATIVE, storage, fetchImpl });
+  await markFunnel('review_requested', { ...NATIVE, storage, fetchImpl });
+  assert.deepEqual(calls.map((c) => c.body.step), ['review_requested']);
 });
 
 test('markFunnel sends each step once', async () => {
@@ -185,7 +194,8 @@ test('an install that onboarded on an older version reports nothing', async () =
 test('step list and URL', () => {
   assert.deepEqual([...FUNNEL_STEPS], [
     'onboarding_done', 'child_added', 'moment_sent', 'answer_received',
-    'moment_rated', 'paywall_shown', 'paywall_dismissed', 'purchase',
+    'moment_rated', 'paywall_shown', 'paywall_dismissed', 'purchase', 'review_requested',
+    'trial_started', 'subscription_started',
   ]);
   assert.equal(resolveFunnelUrl(''), 'https://kidsit.ai/api/funnel');
   assert.equal(resolveFunnelUrl(' https://preview.test/api/funnel/ '), 'https://preview.test/api/funnel');
@@ -198,4 +208,63 @@ test('VITE_FUNNEL_URL=off sends nothing', async () => {
   initFunnel({ storage });
   await markFunnel('onboarding_done', { ...NATIVE, url: '', storage, fetchImpl });
   assert.equal(calls.length, 0);
+});
+
+test('money steps are sent once per start key, not once per install', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ storage });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl, key: 'trial_started|kidsit_yearly|1' });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl, key: 'trial_started|kidsit_yearly|1' });
+  await markFunnel('subscription_started', { ...NATIVE, storage, fetchImpl, key: 'subscription_started|kidsit_yearly|2' });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl, key: 'trial_started|kidsit_monthly|3' });
+  assert.deepEqual(calls.map((c) => c.body.step), ['trial_started', 'subscription_started', 'trial_started']);
+  for (const c of calls) {
+    assert.deepEqual(Object.keys(c.body).sort(), ['app_version', 'lang', 'platform', 'step', 'v']);
+    assert.equal(c.body.entry, undefined);
+  }
+});
+
+test('the start key never leaves the device', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ storage });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl, key: 'trial_started|kidsit_yearly|1' });
+  assert.doesNotMatch(calls[0].init.body, /kidsit_yearly|\|/);
+});
+
+test('a money step without a key is once per install', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ storage });
+  await markFunnel('subscription_started', { ...NATIVE, storage, fetchImpl });
+  await markFunnel('subscription_started', { ...NATIVE, storage, fetchImpl });
+  assert.equal(calls.length, 1);
+});
+
+test('legacy installs still report money steps, and nothing else', async () => {
+  const storage = memoryStorage();
+  const { fetchImpl, calls } = recordingFetch();
+  initFunnel({ existingInstall: true, storage });
+  await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'settings' });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl, key: 'k1' });
+  assert.deepEqual(calls.map((c) => c.body.step), ['trial_started']);
+});
+
+test('a new start while the previous one is still unsent moves the counter once', async () => {
+  const storage = memoryStorage();
+  const offline = async () => { throw new Error('offline'); };
+  initFunnel({ storage });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl: offline, key: 'k1' });
+  await markFunnel('trial_started', { ...NATIVE, storage, fetchImpl: offline, key: 'k2' });
+  const { fetchImpl, calls } = recordingFetch();
+  await flushFunnel({ ...NATIVE, storage, fetchImpl });
+  assert.deepEqual(calls.map((c) => c.body.step), ['trial_started']);
+});
+
+test('purchase stays sendable for a step left pending by an older build', async () => {
+  const storage = memoryStorage({ 'kidai.funnel.v1': JSON.stringify({ steps: { purchase: 'pending' } }) });
+  const { fetchImpl, calls } = recordingFetch();
+  await flushFunnel({ ...NATIVE, storage, fetchImpl });
+  assert.deepEqual(calls.map((c) => c.body.step), ['purchase']);
 });
