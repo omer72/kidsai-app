@@ -17,7 +17,7 @@ AI parenting coach for the hardest 10 minutes of your day
 ### Description (260 chars max)
 
 ```
-Press and hold a mic, tell Kidsit AI what just happened with your kid, and get back 3 specific things to try — including the exact words to say. Grounded in Ginott / Faber-Mazlish parenting research. No lectures. iOS. First 3 answers free.
+Press and hold a mic, tell Kidsit AI what just happened with your kid, and get back 3 specific things to try — including the exact words to say. Grounded in Ginott / Faber-Mazlish parenting research. No lectures. iOS. Free for one child.
 ```
 
 (238 chars.)
@@ -76,7 +76,7 @@ Three things I want to be honest about:
 3. Your kid data is stored on your device. We don't sell it. We don't
    train models on it.
 
-Your first 3 guidance answers are free, no account needed. After that, new guidance requires Premium. Past moments with that
+Free for one child, with no time limit and no account needed (unlimited guidance and history). Premium adds unlimited children and daily/weekly summaries. Past moments with that
 child inform the next answer.
 
 For parents reading this — what's the 6 PM moment of your day you
@@ -174,8 +174,9 @@ the park, the meltdown about socks, the bedtime negotiation gone sideways.
 Your kid data is stored on your device. We don't sell it. The AI provider
 processes the text under its API data policy, and nothing is used for training.
 
-Your first 3 guidance answers are free, no account needed. After that,
-new guidance requires Premium: $9.99/mo or $59.99/yr. Past moments with that
+Free for one child, with no time limit and no account needed (unlimited
+guidance and history). Premium adds unlimited children and daily/weekly
+summaries: $9.99/mo or $59.99/yr. Past moments with that
 child inform the next answer.
 ```
 

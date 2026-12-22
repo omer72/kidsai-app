@@ -182,10 +182,11 @@ Reviewer notes:
 
 1. No account creation is required to test. On first launch the app
    goes Welcome → Onboarding → AI consent → Home, with no paywall.
-   The first 3 guidance answers are free. The paywall opens once
-   after the first finished moment (tap "Maybe later" to keep
-   going) and again when the free answers are used up. It offers
-   Monthly and Yearly plans.
+   The free tier is one child with unlimited guidance answers and
+   history (a daily fair-use cap applies). The paywall opens only for
+   a Premium feature: adding a second child (Kids tab), opening or
+   turning on the daily/weekly summary (Home banner or Settings), or
+   "Upgrade" in Settings. It offers Monthly and Yearly plans.
 
 2. The microphone button on the Home tab is press-and-hold. Hold
    it for at least one second to record. Audio is sent to a server
@@ -240,7 +241,7 @@ Reviewer notes:
 | 2 | Home (kid selector + mic, mid-recording ideal) | Whisper what just happened. | Voice in. Clarity out. About 10 seconds. |
 | 3 | Response screen (full structured guidance) | A kinder ***second look.*** | Not a lecture. Not a label. Three things you can actually try. |
 | 4 | History tab (logged moments) | The next answer ***remembers.*** | Every moment makes the next answer fit your child better. |
-| 5 | Paywall (plan picker) | Start free. ***Cancel anytime.*** | Your first 3 answers free. |
+| 5 | Paywall (plan picker) | Start free. ***Cancel anytime.*** | Free for one child, no time limit. |
 
 ---
 
