@@ -54,9 +54,8 @@ const VERSION_RE = /^\d{1,3}\.\d{1,3}(\.\d{1,3})?$/;
 
 // Screens that open the paywall. First open in an install is the one recorded.
 export const PAYWALL_ENTRIES = Object.freeze([
-  'first_moment', // first finished moment, not subscribed
-  'free_limit', // free answers used up, or the server returned 403
   'add_child', // another child, without an entitlement
+  'digest', // daily/weekly summary, without an entitlement
   'settings', // upgrade from Settings
 ]);
 

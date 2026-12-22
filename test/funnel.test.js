@@ -61,15 +61,15 @@ test('app_version keeps a patch and still accepts major.minor', () => {
 });
 
 test('paywall_shown names the screen and does not replace the install source', () => {
-  assert.deepEqual([...PAYWALL_ENTRIES], ['first_moment', 'free_limit', 'add_child', 'settings']);
-  assert.equal(normalizePaywallEntry(' First_Moment '), 'first_moment');
+  assert.deepEqual([...PAYWALL_ENTRIES], ['add_child', 'digest', 'settings']);
+  assert.equal(normalizePaywallEntry(' Add_Child '), 'add_child');
   assert.equal(normalizePaywallEntry('onboarding'), null);
   const shown = funnelBody({
     step: 'paywall_shown', platform: 'android', lang: 'he', appVersion: '1.0.14',
-    source: 'kidsit.ai', entry: 'first_moment',
+    source: 'kidsit.ai', entry: 'add_child',
   });
   assert.equal(shown.source, 'kidsit.ai');
-  assert.equal(shown.entry, 'first_moment');
+  assert.equal(shown.entry, 'add_child');
   assert.equal(shown.app_version, '1.0.14');
   const other = funnelBody({ step: 'purchase', source: 'kidsit.ai', entry: 'settings' });
   assert.equal(other.entry, undefined);
@@ -83,7 +83,7 @@ test('a flush keeps the install source and sends the screen only on paywall_show
   initFunnel({ storage });
   const { fetchImpl, calls } = recordingFetch();
   await markFunnel('onboarding_done', { ...NATIVE, storage, fetchImpl });
-  await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'free_limit' });
+  await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'digest' });
   await markFunnel('paywall_shown', { ...NATIVE, storage, fetchImpl, entry: 'settings' });
   const byStep = Object.fromEntries(calls.map((c) => [c.body.step, c.body]));
   assert.equal(byStep.onboarding_done.app_version, '1.0.14');
@@ -91,7 +91,7 @@ test('a flush keeps the install source and sends the screen only on paywall_show
   assert.equal(byStep.onboarding_done.entry, undefined);
   assert.equal(byStep.paywall_shown.app_version, '1.0.14');
   assert.equal(byStep.paywall_shown.source, 'kidsit.ai');
-  assert.equal(byStep.paywall_shown.entry, 'free_limit');
+  assert.equal(byStep.paywall_shown.entry, 'digest');
   assert.equal(calls.filter((c) => c.body.step === 'paywall_shown').length, 1);
 });
 

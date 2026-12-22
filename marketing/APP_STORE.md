@@ -65,14 +65,14 @@ FEATURES
 • Two flow styles: guided (one question at a time) or dense (all on one page)
 • Three themes: warm cream, clinical blue, dusk navy
 
-START FREE — YOUR FIRST 3 ANSWERS
-Your first 3 guidance answers are free, with no account needed. Describe a hard moment by voice or text and get a calm plan in about 10 seconds. After your 3 free answers, continued guidance requires a Premium subscription.
+FREE FOR ONE CHILD
+Free for one child, with no time limit and no account needed: unlimited guidance answers by voice or text, plus that child's history and memory. Premium adds unlimited children and a daily or weekly summary. Describe a hard moment and get a calm plan in about 10 seconds.
 
 SUBSCRIPTION
 • Kidsit AI Premium Yearly — $59.99/year
 • Kidsit AI Premium Monthly — $9.99/month
 
-Premium gives you unlimited moments and guidance, a profile and memory for each child, and the full history of what helped. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
+Premium adds unlimited children, each with their own profile, history and memory, and a daily or weekly summary of each child's moments. Subscriptions auto-renew unless cancelled at least 24 hours before the end of the current period. Payment is charged to your Apple ID. Manage or cancel anytime in Settings → Apple ID → Subscriptions.
 
 IMPORTANT
 Kidsit AI is not a medical or psychological service. It is a reflective parenting companion. It does not diagnose, treat, or replace care from a qualified professional. If you're worried about your child's safety, development, or mental health — or your own — please speak with a pediatrician, therapist, or licensed clinician.
@@ -182,10 +182,11 @@ Reviewer notes:
 
 1. No account creation is required to test. On first launch the app
    goes Welcome → Onboarding → AI consent → Home, with no paywall.
-   The first 3 guidance answers are free. The paywall opens once
-   after the first finished moment (tap "Maybe later" to keep
-   going) and again when the free answers are used up. It offers
-   Monthly and Yearly plans.
+   The free tier is one child with unlimited guidance answers and
+   history (a daily fair-use cap applies). The paywall opens only for
+   a Premium feature: adding a second child (Kids tab), opening or
+   turning on the daily/weekly summary (Home banner or Settings), or
+   "Upgrade" in Settings. It offers Monthly and Yearly plans.
 
 2. The microphone button on the Home tab is press-and-hold. Hold
    it for at least one second to record. Audio is sent to a server
@@ -240,7 +241,7 @@ Reviewer notes:
 | 2 | Home (kid selector + mic, mid-recording ideal) | Whisper what just happened. | Voice in. Clarity out. About 10 seconds. |
 | 3 | Response screen (full structured guidance) | A kinder ***second look.*** | Not a lecture. Not a label. Three things you can actually try. |
 | 4 | History tab (logged moments) | The next answer ***remembers.*** | Every moment makes the next answer fit your child better. |
-| 5 | Paywall (plan picker) | Start free. ***Cancel anytime.*** | Your first 3 answers free. |
+| 5 | Paywall (plan picker) | Start free. ***Cancel anytime.*** | Free for one child, no time limit. |
 
 ---
 

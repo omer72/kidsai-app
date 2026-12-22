@@ -2,6 +2,8 @@
 // CSS viewports match the iPhone point sizes; deviceScaleFactor 3
 // writes the pixel sizes already in marketing/shots/.
 // Run from marketing/: node capture-shots.mjs [baseUrl]
+// Serve the app with VITE_RC_ANDROID_KEY= VITE_RC_IOS_KEY= (blank): with a key in .env
+// the Android paywall tries RevenueCat in the browser and shows "Could not load offers."
 import { chromium } from 'playwright';
 import { mkdirSync } from 'fs';
 import { dirname, resolve } from 'path';
@@ -10,7 +12,7 @@ import { fileURLToPath } from 'url';
 const root = dirname(fileURLToPath(import.meta.url));
 const base = process.argv[2] || 'http://127.0.0.1:5173';
 const onlyShots = new Set((process.env.SHOTS || '').split(',').filter(Boolean));
-const wantShot = (name) => onlyShots.size === 0 || onlyShots.has(name);
+const wantShot = (name, size = {}) => (onlyShots.size === 0 || onlyShots.has(name)) && (!size.only || size.only.includes(name)) && !(size.skip || []).includes(name);
 
 const SIZES = [
   { folder: '', width: 430, height: 932, out: 'shots' },
@@ -19,7 +21,9 @@ const SIZES = [
   { folder: '6.5', width: 428, height: 926, out: 'shots' },
   { folder: '6.9', width: 440, height: 956, out: 'shots' },
   // Play phone slot is 9:16. 360×640 at 3x is 1080×1920, ratio 1.778.
-  { folder: '', width: 360, height: 640, out: 'play', platform: 'android', sat: 28, sab: 20, sax: 16 },
+  { folder: '', width: 360, height: 640, out: 'play', platform: 'android', sat: 28, sab: 20, sax: 16, skip: ['05'] },
+  // The paywall (shot 05) is taller than 360×640. 405×720 at 8/3 is still 1080×1920.
+  { folder: '', width: 405, height: 720, scale: 8 / 3, out: 'play', platform: 'android', sat: 28, sab: 20, sax: 16, only: ['05'] },
 ];
 
 const STORY = {
@@ -209,7 +213,7 @@ async function assertBox(page, selector, label, { aboveTab = false } = {}) {
 async function capture(browser, lang, size) {
   const context = await browser.newContext({
     viewport: { width: size.width, height: size.height },
-    deviceScaleFactor: 3,
+    deviceScaleFactor: size.scale ?? 3,
     locale: lang === 'he' ? 'he-IL' : 'en-US',
     timezoneId: 'UTC',
     hasTouch: true,
@@ -235,12 +239,12 @@ async function capture(browser, lang, size) {
   const page = await context.newPage();
   await page.goto(base, { waitUntil: 'networkidle' });
 
-  if (wantShot('01')) {
+  if (wantShot('01', size)) {
     await load(page, lang, {});
     await shoot(page, lang, size, '01');
   }
 
-  if (wantShot('05')) {
+  if (wantShot('05', size)) {
   // Onboarding no longer ends on the paywall; open it from Settings → Subscribe.
   await load(page, lang, { 'kidai.settings.v1': settings(true), 'kidai.kids.v1': [kid(lang)] });
   await clickTab(page, 3);
@@ -269,18 +273,18 @@ async function capture(browser, lang, size) {
   await shoot(page, lang, size, '05');
   }
 
-  if (wantShot('02') || wantShot('04') || wantShot('03')) {
+  if (wantShot('02', size) || wantShot('04', size) || wantShot('03', size)) {
   await load(page, lang, {
     'kidai.settings.v1': settings(true),
     'kidai.kids.v1': [kid(lang)],
     'kidai.history.v1': history(lang),
   });
-  if (wantShot('02')) {
+  if (wantShot('02', size)) {
     await assertBox(page, '[data-type-link]', 'type link', { aboveTab: true });
     await shoot(page, lang, size, '02');
   }
 
-  if (wantShot('04')) {
+  if (wantShot('04', size)) {
   await clickTab(page, 1);
   const titles = history(lang).map((row) => row.title);
   await page.waitForTimeout(200);
@@ -308,8 +312,8 @@ async function capture(browser, lang, size) {
   await shoot(page, lang, size, '04');
   }
 
-  if (wantShot('03')) {
-  if (wantShot('04')) await clickTab(page, 0);
+  if (wantShot('03', size)) {
+  if (wantShot('04', size)) await clickTab(page, 0);
   await clickText(page, lang === 'he' ? 'או הקלידו' : 'Or type it out');
   await page.locator('textarea').fill(STORY[lang]);
   await clickText(page, lang === 'he' ? 'המשך' : 'Continue');

@@ -2,7 +2,15 @@ import OpenAI from 'openai';
 import { LOCATIONS, MOODS, INVOLVED, URGENCY, INTAKE_QUESTIONS } from '../../src/constants.js';
 import { buildGuidanceRequest, recentGuidanceHistory } from '../../src/guidanceRequest.js';
 import { normalizeGuidance } from '../../src/taxonomy.js';
-import { FREE_REMAINING_HEADER, checkAccess, freeRemaining, recordFreeUse } from '../lib/entitlement.js';
+import { checkAccess, recordUse } from '../lib/entitlement.js';
+
+// Served only at /api/guidance: with a custom path, Netlify no longer serves the
+// default /.netlify/functions/guidance URL, so this per-IP fair-use limit (429)
+// cannot be bypassed. Max 2 code-based rate-limit rules on the smaller plans.
+export const config = {
+  path: '/api/guidance',
+  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};
 
 export const DEFAULT_GUIDANCE_MODEL = 'gpt-6-luna';
 export const DEFAULT_GUIDANCE_REASONING_EFFORT = 'none';
@@ -390,7 +398,6 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-RC-User',
-  'Access-Control-Expose-Headers': FREE_REMAINING_HEADER,
 };
 
 export default async function handler(req) {
@@ -420,11 +427,9 @@ export default async function handler(req) {
     const text = await completeGuidance(client, { language, userPrompt });
     const safe = coerceGuidanceJson(text);
     if (debug) console.log('--- RESPONSE ---\n' + safe);
-    // Only a produced answer counts against the free allowance.
-    const remaining = freeRemaining(await recordFreeUse(grant));
-    const headers = { ...CORS, 'Content-Type': 'application/json' };
-    if (remaining !== null) headers[FREE_REMAINING_HEADER] = String(remaining);
-    return new Response(safe, { status: 200, headers });
+    // Only a produced answer counts against the daily fair-use cap.
+    await recordUse(grant);
+    return new Response(safe, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
   } catch (err) {
     const status = err?.code === 'truncated' || err?.code === 'empty' ? 502 : 500;
     return new Response(JSON.stringify({ error: err?.message || 'server error' }), {
