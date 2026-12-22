@@ -9,6 +9,8 @@ const storeVersion = readStoreVersion();
 // A worktree or CI checkout without a real .env would otherwise silently
 // ship a build with an empty API base and RevenueCat keys (demo mode,
 // broken purchases) — fail the production build instead.
+// Netlify (it sets NETLIFY=true) runs this build to deploy the API functions and has
+// none of these vars, so the guard is skipped there. App builds keep it.
 const REQUIRED_PRODUCTION_ENV = [
   'VITE_API_BASE',
   'VITE_RC_IOS_KEY',
@@ -17,7 +19,7 @@ const REQUIRED_PRODUCTION_ENV = [
 ];
 
 export default defineConfig(({ mode }) => {
-  if (mode === 'production') {
+  if (mode === 'production' && process.env.NETLIFY !== 'true') {
     const env = loadEnv(mode, process.cwd(), '');
     const missing = REQUIRED_PRODUCTION_ENV.filter((key) => !env[key]);
     if (missing.length > 0) {
