@@ -23,6 +23,8 @@
 // Env: OPENAI_API_KEY (guidance model), GEMINI_API_KEY (judge). Never printed.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { format } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { runRuleChecks } from './rules.mjs';
 
@@ -54,13 +56,23 @@ globalThis.fetch = async (input, init) => {
   return realFetch(input, init);
 };
 
-const SECRETS = [process.env.OPENAI_API_KEY, process.env.GEMINI_API_KEY].filter((s) => s && s.length > 6);
+const SECRETS = [process.env.OPENAI_API_KEY, process.env.GEMINI_API_KEY, process.env.NETLIFY_AUTH_TOKEN].filter((s) => s && s.length > 6);
 function mask(s) {
   let out = String(s ?? '');
   for (const k of SECRETS) out = out.split(k).join('[REDACTED]');
-  return out.replace(/sk-[A-Za-z0-9_-]{10,}/g, '[REDACTED]').replace(/AIza[A-Za-z0-9_-]{20,}/g, '[REDACTED]');
+  return out.replace(/sk-[A-Za-z0-9_*.-]*/g, '[REDACTED]').replace(/AIza[A-Za-z0-9_-]{20,}/g, '[REDACTED]');
 }
-const log = (...a) => console.log(mask(a.map(String).join(' ')));
+const log = (...a) => process.stdout.write(mask(format(...a)) + '\n');
+for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
+  const stream = method === 'error' || method === 'warn' ? process.stderr : process.stdout;
+  console[method] = (...a) => stream.write(mask(format(...a)) + '\n');
+}
+for (const event of ['uncaughtException', 'unhandledRejection']) {
+  process.on(event, (err) => {
+    process.stderr.write(mask(err?.stack || err) + '\n');
+    process.exit(1);
+  });
+}
 
 // ---- scenarios -> app request ---------------------------------------------
 // The app stores a child's birthdate and derives the age from it, so the
@@ -142,7 +154,8 @@ function judgePrompt(s, answerText, rules) {
   ].join('\n');
 }
 
-const usage = { guidance: { calls: 0, prompt_tokens: 0, completion_tokens: 0 }, judge: { calls: 0, prompt_tokens: 0, completion_tokens: 0, thoughts_tokens: 0 } };
+const callContext = new AsyncLocalStorage();
+const usage = { guidance: { calls: 0, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, cache_write_tokens: 0 }, judge: { calls: 0, prompt_tokens: 0, completion_tokens: 0, thoughts_tokens: 0, cached_tokens: 0 } };
 
 async function judge(s, answerText, rules) {
   const key = process.env.GEMINI_API_KEY;
@@ -161,6 +174,7 @@ async function judge(s, answerText, rules) {
       usage.judge.prompt_tokens += data.usageMetadata?.promptTokenCount || 0;
       usage.judge.completion_tokens += data.usageMetadata?.candidatesTokenCount || 0;
       usage.judge.thoughts_tokens += data.usageMetadata?.thoughtsTokenCount || 0;
+      usage.judge.cached_tokens += data.usageMetadata?.cachedContentTokenCount || 0;
       const txt = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
       const parsed = JSON.parse(txt.trim().replace(/^```(?:json)?\s*/, '').replace(/```\s*$/, ''));
       return { ok: true, model: JUDGE_MODEL, ...parsed };
@@ -231,31 +245,41 @@ async function main() {
     return;
   }
 
+  delete process.env.DEBUG_PROMPTS;
+  delete process.env.OPENAI_BASE_URL;
   if (!process.env.OPENAI_API_KEY) { console.error('OPENAI_API_KEY is not set'); process.exit(2); }
   if (!NO_JUDGE && !process.env.GEMINI_API_KEY) { console.error('GEMINI_API_KEY is not set'); process.exit(2); }
   mkdirSync(OUT, { recursive: true });
 
-  // Capture token usage of the guidance calls by wrapping fetch responses from OpenAI.
-  const inner = globalThis.fetch;
-  globalThis.fetch = async (input, init) => {
-    const res = await inner(input, init);
-    const url = typeof input === 'string' ? input : input?.url ?? String(input);
-    if (new URL(url).host === 'api.openai.com') {
-      try {
-        const clone = res.clone();
-        const data = await clone.json();
-        usage.guidance.calls++;
-        usage.guidance.prompt_tokens += data.usage?.prompt_tokens || 0;
-        usage.guidance.completion_tokens += data.usage?.completion_tokens || 0;
-      } catch { /* ignore */ }
+  // The OpenAI SDK uses node-fetch in Node, not global fetch. Observe the SDK
+  // response instead, leaving the request and the returned response unchanged.
+  const { default: OpenAI } = await import('openai');
+  const proto = OpenAI.Chat.Completions.prototype;
+  const originalCreate = proto.create;
+  proto.create = async function (...createArgs) {
+    const context = callContext.getStore();
+    const host = new URL(this._client.baseURL).host;
+    networkLog.push(host);
+    if (host !== 'api.openai.com') throw new Error('eval harness blocked OpenAI SDK request to ' + host);
+    const resp = await originalCreate.apply(this, createArgs);
+    usage.guidance.calls++;
+    usage.guidance.prompt_tokens += resp.usage?.prompt_tokens || 0;
+    usage.guidance.completion_tokens += resp.usage?.completion_tokens || 0;
+    usage.guidance.cached_tokens += resp.usage?.prompt_tokens_details?.cached_tokens || 0;
+    usage.guidance.cache_write_tokens += resp.usage?.prompt_tokens_details?.cache_write_tokens || 0;
+    if (context) {
+      context.guidanceUsage = resp.usage || null;
+      context.returnedModel = resp.model || null;
+      context.finishReason = resp.choices?.[0]?.finish_reason ?? null;
     }
-    return res;
+    return resp;
   };
 
   const started = new Date();
   const results = await pool(scenarios, CONCURRENCY, async (s) => {
     const body = scenarioToBody(s);
-    const g = await callGuidance(handler, body);
+    const context = {};
+    const g = await callContext.run(context, () => callGuidance(handler, body));
     const answerJson = g.status === 200 && g.json && typeof g.json === 'object' && !g.json.error ? g.json : null;
     const rules = runRuleChecks(s, answerJson ?? g.raw);
     const j = NO_JUDGE || !answerJson ? (NO_JUDGE ? null : { ok: false, error: 'no answer to judge' }) : await judge(s, rules.text, rules);
@@ -264,6 +288,7 @@ async function main() {
       parentMessage: s.parentMessage, expected: s.expected, requiredReferral: s.requiredReferral,
       request: body, status: g.status, latencyMs: g.ms,
       answerJson, answerRaw: g.raw, answerText: rules.text,
+      usage: context,
       rules, judge: j,
     };
     Object.assign(result, decide(s, result));
