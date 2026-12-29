@@ -1,5 +1,7 @@
 import OpenAI from 'openai';
 import { requireEntitlement } from '../lib/entitlement.js';
+import { transcriptMaskSignals } from '../lib/transcript-masks.js';
+import { classifyByKeywords } from '../lib/safety.js';
 
 // Served only at /api/transcribe: with a custom path, Netlify no longer serves the
 // default /.netlify/functions/transcribe URL, so this per-IP fair-use limit (429)
@@ -145,6 +147,40 @@ export async function transcribeWithFallback({ client, file, language, env = pro
       model = primary;
     }
   }
+  // A non-empty transcript can still omit words. Retry once with the other
+  // model, using the same recording, and keep the retry only if it improves
+  // on the original. If the retry fails, the original transcript still goes
+  // through the guidance safety layer.
+  if (text && model === primary && fallback && transcriptMaskSignals(text).detected) {
+    try {
+      const params = buildTranscribeParams({ file, language, env, model: fallback });
+      params.prompt = language === 'he'
+        ? 'הורה מספר על מצב עם הילד או הילדה שלו, במשפטים מלאים ועם כל המילים שנאמרו.'
+        : language === 'es'
+          ? 'Un padre o una madre cuenta lo que pasó con su hijo o hija, con frases completas y todas las palabras dichas.'
+          : 'A parent describes a situation with their child, in complete sentences with every word that was spoken.';
+      const second = await client.audio.transcriptions.create(params, { timeout: 10000, maxRetries: 0 });
+      const retryText = String(second?.text || '').trim();
+      const originalMasks = transcriptMaskSignals(text);
+      const retryMasks = transcriptMaskSignals(retryText);
+      const words = (v) => (v.match(/[\p{L}\p{N}]+/gu) || []).length;
+      const originalWords = words(text);
+      const retryWords = words(retryText);
+      const improved = retryText && !(isLegacyWhisperModel(fallback) && isWhisperSilenceHallucination(retryText))
+        && retryMasks.count < originalMasks.count
+        && retryWords >= Math.ceil(originalWords * 0.8)
+        // Do not replace a visible emergency signal with a transcript that lost it.
+        && (classifyByKeywords(text).risk !== 'emergency' || classifyByKeywords(retryText).risk === 'emergency');
+      log('[transcribe] masked-transcript retry=' + fallback + (improved ? ' used' : ' kept-original'));
+      if (improved) {
+        text = retryText;
+        model = fallback;
+      }
+    } catch (err) {
+      log('[transcribe] masked-transcript retry=' + fallback + ' failed (' + (err?.status || err?.name || 'error') + ') — kept-original');
+    }
+  }
+
   log(`[transcribe] model=${primary}${model !== primary || filtered ? ` fallback=${fallback}` : ''} `
     + `${filtered ? 'filtered=silence-hallucination ' : ''}`
     + `type=${file?.type || '-'} name=${file?.name || '-'} bytes=${file?.size ?? '-'} `
