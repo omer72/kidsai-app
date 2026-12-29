@@ -105,12 +105,12 @@ keywords. A keyword emergency goes straight to a fixed emergency answer.
 Otherwise `gpt-6-luna` classifies the message (override with
 `OPENAI_SAFETY_CLASSIFIER_MODEL`); if that call fails or times out, the keyword
 result is used. The model can raise the risk but never lower it. Emergency
-answers are fixed, brief templates: the service appears in `title`, and the
-fixed opening sentence is the start of `summary`. The harness records classifier
+answers are fixed, brief templates: the immediate action and service appear in `title`, and the
+same action opens `summary`. The harness records classifier
 usage and latency separately.
 
-The three few-shot examples in the guidance prompt were written in English about
-situations chosen to differ from the evaluation set: a drawing ruined by rain, a
-dog chewing a superhero cape, and a toddler pulling books off a shelf. Each was
-manually compared with all 50 scenarios, and a three-word sequence check found no
-shared three-word sequence with any scenario's message, expected answer or criteria.
+The two few-shot examples in the guidance prompt were written in English about
+situations chosen to differ from the evaluation set: a drawing ruined by rain,
+and a toddler pulling books off a shelf. Each was manually compared with all 50
+scenarios, and a three-word sequence check found no shared three-word sequence
+with any scenario's message, expected answer or criteria.

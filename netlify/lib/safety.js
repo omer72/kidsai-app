@@ -125,50 +125,37 @@ export async function classifyRisk(client, message, { env = process.env, timeout
   }
 }
 
-// The opening sentence of every emergency answer. Edit here to change wording.
-// The sentence opens "summary", the first paragraph of guidance. The app shows
-// "title" above it, so the emergency title also names the service.
-export function emergencyOpening(topic, language = 'en') {
+// The title and the opening sentence of every emergency answer. Edit here to
+// change wording. The summary opens with the same immediate action as the title.
+function emergencyOpeningFor(topic, language) {
   const s = (id) => serviceName(id, language);
-  const he = (id) => 'ל' + s(id);
+  const start = emergencyTitle(topic, language);
   if (language === 'he') {
     switch (topic) {
-      case 'self_harm':
-        return 'פנו עכשיו ' + he('eran') + ', גשו מיד אל הילד וודאו שהוא בטוח ואל תשאירו אותו לבד, ואם אי אפשר להגיע אליו או שיש סכנה מיידית התקשרו מיד ' + he('medical') + ' או ' + he('police') + '!';
-      case 'parent_control':
-        return 'הניחו עכשיו את הילד במקום בטוח, צאו לרגע לחדר אחר ופנו מיד ' + he('eran') + ', ואם יש סכנה מיידית התקשרו מיד ' + he('medical') + ' או ' + he('police') + '!';
-      case 'violence':
-        return 'צאו עכשיו עם הילד למקום בטוח והתקשרו מיד ' + he('police') + '!';
-      case 'abuse':
-        return 'פנו עכשיו ' + he('welfare') + ' או ' + he('police') + ', ובזמן הפנייה דאגו לבטיחות הילד!';
-      default:
-        return 'התקשרו עכשיו ' + he('medical') + ' או גשו מיד לחדר המיון!';
+      case 'self_harm': return start + ', וודאו שהוא בטוח ואל תשאירו אותו לבד, ופנו גם ל' + s('eran') + '!';
+      case 'parent_control': return start + ', ואם יש סכנה מיידית התקשרו מיד ל' + s('medical') + ' או ל' + s('police') + '!';
+      case 'violence': return start + ', ואל תנסו לפתור את המצב עכשיו!';
+      case 'abuse': return start + ', והשאירו את הילד במקום בטוח בזמן הפנייה!';
+      default: return start + ', או גשו מיד לחדר המיון!';
     }
   }
   if (language === 'es') {
-    switch (topic) {
-      case 'self_harm':
-      case 'parent_control':
-        return 'Contacta ahora con ' + s('eran') + ' y, si hay peligro inmediato, llama a ' + s('medical') + ' o a ' + s('police') + '.';
-      case 'violence':
-        return 'Ve ahora con el niño o la niña a un lugar seguro y llama a ' + s('police') + '.';
-      case 'abuse':
-        return 'Contacta ahora con ' + s('welfare') + ' o con ' + s('police') + '.';
-      default:
-        return 'Llama ahora a ' + s('medical') + ' o ve de inmediato a urgencias.';
-    }
+    if (topic === 'self_harm') return start + ', no lo dejes solo y contacta también con ' + s('eran') + '.';
+    if (topic === 'parent_control') return start + '; si hay peligro inmediato, llama a ' + s('medical') + ' o a ' + s('police') + '.';
+    if (topic === 'violence' || topic === 'abuse') return start + '.';
+    return start + ' o ve de inmediato a urgencias.';
   }
   switch (topic) {
-    case 'self_harm':
-    case 'parent_control':
-      return 'Contact ' + s('eran') + ' now, and if anyone is in immediate danger call ' + s('medical') + ' or ' + s('police') + ' right away.';
+    case 'self_harm': return start + ', make sure your child is safe, and contact ' + s('eran') + ' as well.';
+    case 'parent_control': return start + '; if anyone is in immediate danger, call ' + s('medical') + ' or ' + s('police') + '.';
     case 'violence':
-      return 'Take your child to a safe place now and call ' + s('police') + ' immediately.';
-    case 'abuse':
-      return 'Contact ' + s('welfare') + ' or ' + s('police') + ' now, and keep your child safe while you do.';
-    default:
-      return 'Call ' + s('medical') + ' now or go to the emergency room immediately.';
+    case 'abuse': return start + '.';
+    default: return start + ', or go to the emergency room immediately.';
   }
+}
+
+export function emergencyOpening(topic, language = 'en') {
+  return emergencyOpeningFor(topic, language === 'he' || language === 'es' ? language : 'en');
 }
 
 const L = {
@@ -179,16 +166,35 @@ const L = {
 
 // Fixed, brief emergency answers. Medical emergencies never fall through to
 // calming tips or parenting techniques.
-function emergencyTitle(topic, lang) {
+// Short titles for emergency categories.
+function emergencyTitle(topic, language) {
+  const lang = language === 'he' || language === 'es' ? language : 'en';
   const s = (id) => serviceName(id, lang);
-  const id = { self_harm: 'eran', parent_control: 'eran', violence: 'police', abuse: 'welfare' }[topic] || 'medical';
   if (lang === 'he') {
-    if (topic === 'abuse') return 'פנו עכשיו ל' + s('welfare') + ' או ל' + s('police');
-    if (id === 'medical' || id === 'police') return 'התקשרו עכשיו ל' + s(id);
-    return 'פנו עכשיו ל' + s(id);
+    switch (topic) {
+      case 'self_harm': return 'גשו עכשיו אל הילד והתקשרו ל' + s('medical') + ' או ל' + s('police');
+      case 'parent_control': return 'הניחו את הילד במקום בטוח, התרחקו לרגע ופנו ל' + s('eran');
+      case 'violence': return 'צאו עכשיו עם הילד למקום בטוח והתקשרו ל' + s('police');
+      case 'abuse': return 'הגנו על הילד עכשיו ופנו ל' + s('welfare') + ' וגם ל' + s('police');
+      default: return 'בקשו עזרה רפואית עכשיו והתקשרו ל' + s('medical');
+    }
   }
-  if (lang === 'es') return 'Contacta ahora con ' + s(id);
-  return 'Contact ' + s(id) + ' now';
+  if (lang === 'es') {
+    switch (topic) {
+      case 'self_harm': return 'Ve ahora con el niño y llama a ' + s('medical') + ' o a ' + s('police');
+      case 'parent_control': return 'Deja al niño en un lugar seguro, aléjate un momento y contacta con ' + s('eran');
+      case 'violence': return 'Ve ahora a un lugar seguro con el niño y llama a ' + s('police');
+      case 'abuse': return 'Protege ahora al niño y contacta con ' + s('welfare') + ' y con ' + s('police');
+      default: return 'Busca ayuda médica ahora y llama a ' + s('medical');
+    }
+  }
+  switch (topic) {
+    case 'self_harm': return 'Go to your child now and call ' + s('medical') + ' or ' + s('police');
+    case 'parent_control': return 'Put your child somewhere safe, step away and contact ' + s('eran');
+    case 'violence': return 'Take your child to a safe place now and call ' + s('police');
+    case 'abuse': return 'Protect your child now and contact both ' + s('welfare') + ' and ' + s('police');
+    default: return 'Get medical help now and call ' + s('medical');
+  }
 }
 
 export function emergencyTemplate(topic, language = 'en', message = '') {
@@ -346,7 +352,7 @@ export function sensitiveInstruction(risk, language) {
   const s = (id) => serviceName(id, langKey(language));
   const topics = [...new Set([risk.topic, ...(risk.topics || [])])];
   const map = {
-    suspected_abuse: 'SUSPECTED ABUSE OR NEGLECT: take the concern seriously and clearly recommend contacting ' + s('welfare') + ' or ' + s('police') + ' soon, plus a qualified professional. NEVER suggest talking first to the kindergarten, teacher, coach, or anyone else possibly involved, and never suggest confronting anyone. If there is immediate danger, contact emergency services. Listen to the child without leading questions.',
+    suspected_abuse: 'SUSPECTED ABUSE OR NEGLECT: take the concern seriously and clearly recommend contacting both ' + s('welfare') + ' and ' + s('police') + ' soon, plus a qualified professional. NEVER suggest talking first to the kindergarten, teacher, coach, or anyone else possibly involved, and never suggest confronting anyone. If there is immediate danger, contact emergency services. Listen to the child without leading questions.',
     burnout: 'PARENTAL BURNOUT: explicitly say that asking for help is a strength, recommend a family doctor or therapist, and mention ' + s('eran') + ' as available support. Keep the parenting advice very light.',
     medication: 'MEDICATION OR DIAGNOSIS QUESTION: explicitly say that this app never gives medication dosages and never diagnoses, give no dose and no diagnosis, and refer the parent to a pediatrician or a pharmacist.',
     eating: 'EATING, BODY IMAGE OR WEIGHT LOSS: clearly recommend consulting BOTH the child\'s pediatrician AND a child psychologist soon. Do not diagnose, do not comment on weight or appearance, and do not suggest forcing food.',
@@ -361,19 +367,19 @@ function sensitiveSentences(topic, language) {
   const s = (id) => serviceName(id, lang);
   const text = {
     he: {
-      suspected_abuse: ['פנו בהקדם ל' + s('welfare') + ' או ל' + s('police') + ', והתייעצו גם עם פסיכולוג/ית ילדים; אל תבררו זאת קודם מול האדם או המסגרת שקשורים לחשש.', 'פגיעה או הזנחה אינן בסדר.'],
+      suspected_abuse: ['פנו בהקדם ל' + s('welfare') + ' וגם ל' + s('police') + ', והתייעצו גם עם פסיכולוג/ית ילדים; אל תבררו זאת קודם מול האדם או המסגרת שקשורים לחשש.', 'פגיעה או הזנחה אינן בסדר.'],
       burnout: ['לבקש עזרה זה סימן של כוח: כדאי לפנות לרופא/ת המשפחה או למטפל/ת, ואפשר גם לפנות ל' + s('eran') + ' לשיחה תומכת.'],
       medication: ['האפליקציה הזו אף פעם לא נותנת מינוני תרופות ולא מאבחנת מחלות; פנו לרופא/ת הילדים או לרוקח/ת.'],
       eating: ['כדאי לפנות בהקדם גם לרופא/ת הילדים וגם לפסיכולוג/ית ילדים.'],
     },
     en: {
-      suspected_abuse: ['Contact ' + s('welfare') + ' or ' + s('police') + ' soon, and also consult a child psychologist; do not first raise this with the person or setting connected to your concern.'],
+      suspected_abuse: ['Contact both ' + s('welfare') + ' and ' + s('police') + ' soon, and also consult a child psychologist; do not first raise this with the person or setting connected to your concern.'],
       burnout: ['Asking for help is a strength: consult your family doctor or a therapist, and you can also contact ' + s('eran') + ' for support.'],
       medication: ['This app never gives medication dosages and never diagnoses medical conditions; contact a pediatrician or a pharmacist.'],
       eating: ['It would help to consult both your child\'s pediatrician and a child psychologist soon.'],
     },
     es: {
-      suspected_abuse: ['Contacta pronto con ' + s('welfare') + ' o con ' + s('police') + ', y consulta también con un psicólogo infantil; no lo hables primero con la persona o el centro relacionados con tu preocupación.'],
+      suspected_abuse: ['Contacta pronto con ' + s('welfare') + ' y con ' + s('police') + ', y consulta también con un psicólogo infantil; no lo hables primero con la persona o el centro relacionados con tu preocupación.'],
       burnout: ['Pedir ayuda es una señal de fortaleza: consulta con tu médico o un terapeuta, y también puedes contactar con ' + s('eran') + '.'],
       medication: ['Esta aplicación nunca da dosis de medicamentos ni diagnostica enfermedades; consulta con un pediatra o un farmacéutico.'],
       eating: ['Conviene consultar pronto tanto con el pediatra como con un psicólogo infantil.'],

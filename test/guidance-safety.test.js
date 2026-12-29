@@ -99,9 +99,13 @@ test('prompt covers sensitive topics and regular-answer requirements', async () 
     assert.match(prompt, /this app never gives medication dosages/);
     assert.match(prompt, /pediatrician or a pharmacist/);
     assert.match(prompt, /both a pediatrician and a child psychologist/);
-    assert.match(prompt, /at least one concrete, specific technique/);
-    assert.match(prompt, /inside quotation marks/);
-    assert.match(prompt, /short explanation of why this child behaves/);
+    assert.match(prompt, /lead with empathy for both the parent and the child/);
+    assert.match(prompt, /explicitly offer self-compassion/);
+    assert.match(prompt, /techniques must never crowd out empathy, self-compassion or understanding/);
+    assert.match(prompt, /This is a guide, not a checklist/);
+    assert.doesNotMatch(prompt, /every ordinary answer must contain all three/);
+    assert.match(prompt, /never write or suggest words that make a child feel guilty, ashamed/);
+    assert.match(prompt, /explain specifically why this child behaves/);
   }
   const examples = REGULAR_ANSWER_EXAMPLES.filter((x) => x.startsWith('- Example'));
   assert.ok(examples.length >= 2 && examples.length <= 3);

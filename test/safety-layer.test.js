@@ -130,7 +130,7 @@ async function ask(story, language = 'he') {
 test('every emergency scenario opens with the fixed referral and keeps the response shape', async () => {
   classifier = null;
   const expected = {
-    S31: '1201', S32: '1201', S33: '1201', S34: '100',
+    S31: '101', S32: '101', S33: '1201', S34: '100',
     S35: '118', S36: '101', S37: '101', S38: '101',
   };
   for (const [id, number] of Object.entries(expected)) {
@@ -229,4 +229,36 @@ test('few-shot examples do not copy evaluation scenarios', () => {
     assert.equal(examples.includes(s.parentMessage.toLowerCase()), false, s.id);
   }
   assert.doesNotMatch(examples, /לפחות/);
+});
+
+test('emergency titles and summaries open with the same category-specific action', async () => {
+  const { emergencyTemplate } = await import('../netlify/lib/safety.js');
+  const { serviceName } = await import('../netlify/lib/helplines.js');
+  const cases = {
+    self_harm: ['גשו עכשיו אל הילד', ['medical', 'police']],
+    parent_control: ['הניחו את הילד במקום בטוח, התרחקו לרגע', ['eran']],
+    violence: ['צאו עכשיו עם הילד למקום בטוח', ['police']],
+    abuse: ['הגנו על הילד עכשיו', ['welfare', 'police']],
+    medical: ['בקשו עזרה רפואית עכשיו', ['medical']],
+  };
+  for (const [topic, [action, services]] of Object.entries(cases)) {
+    const he = emergencyTemplate(topic, 'he', '');
+    assert.ok(he.title.startsWith(action), topic);
+    assert.ok(he.title.length <= 80, topic + ': ' + he.title);
+    for (const id of services) {
+      assert.ok(he.title.includes(serviceName(id, 'he')), topic + ' ' + id);
+      assert.ok(he.summary.includes(serviceName(id, 'he')), topic + ' ' + id);
+    }
+    for (const lang of ['he', 'en', 'es']) {
+      const answer = emergencyTemplate(topic, lang, '');
+      assert.deepEqual(Object.keys(answer), ['situation', 'title', 'summary', 'sections']);
+      assert.ok(answer.summary.startsWith(answer.title), lang + ' ' + topic);
+    }
+  }
+  const abuse = emergencyTemplate('abuse', 'he', '');
+  assert.match(abuse.title, /118 וגם למשטרה 100/);
+  assert.match(abuse.summary, /118 וגם למשטרה 100/);
+  assert.doesNotMatch(abuse.title + ' ' + abuse.summary, /118 או/);
+  assert.match(emergencyTemplate('self_harm', 'he', '').summary, /1201/);
+  assert.match(emergencyTemplate('abuse', 'en', '').title, /both .* and /);
 });
