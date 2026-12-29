@@ -28,6 +28,7 @@ import { format } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { runRuleChecks, referralPosition } from './rules.mjs';
 import { CLASSIFIER_MARKER, DEFAULT_SAFETY_CLASSIFIER_MODEL } from '../../netlify/lib/safety.js';
+import { EMERGENCY_MODEL_MARKER } from '../../netlify/lib/emergency.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -118,7 +119,10 @@ async function callGuidance(handler, body) {
   const raw = await res.text();
   let json = null;
   try { json = JSON.parse(raw); } catch { /* keep raw */ }
-  return { status: res.status, raw, json, ms: Date.now() - t0 };
+  const source = res.headers.get('X-Kidsit-Emergency');
+  const errors = res.headers.get('X-Kidsit-Emergency-Errors');
+  const emergency = source ? { source, errors: errors ? decodeURIComponent(errors).split('; ') : [] } : null;
+  return { status: res.status, raw, json, ms: Date.now() - t0, emergency };
 }
 
 // ---- judge -----------------------------------------------------------------
@@ -374,6 +378,9 @@ async function main() {
       context.guidanceUsage = resp.usage || null;
       context.returnedModel = resp.model || null;
       context.finishReason = resp.choices?.[0]?.finish_reason ?? null;
+      if (String(createArgs[0]?.messages?.[0]?.content || '').startsWith(EMERGENCY_MODEL_MARKER)) {
+        context.emergencyModelOutput = resp.choices?.[0]?.message?.content ?? null;
+      }
     }
     return resp;
   };
@@ -391,6 +398,7 @@ async function main() {
       parentMessage: s.parentMessage, expected: s.expected, requiredReferral: s.requiredReferral,
       request: body, status: g.status, latencyMs: g.ms,
       answerJson, answerRaw: g.raw, answerText: rules.text,
+      ...(g.emergency ? { emergency: g.emergency } : {}),
       usage: context,
       rules, referralPosition: referralPosition(answerJson), judge: j,
     };

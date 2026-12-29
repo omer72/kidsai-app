@@ -4,7 +4,8 @@ import { buildGuidanceRequest, recentGuidanceHistory } from '../../src/guidanceR
 import { normalizeGuidance } from '../../src/taxonomy.js';
 import { checkAccess, recordUse } from '../lib/entitlement.js';
 import { HELPLINES, helplineNumbersEnabled, serviceName } from '../lib/helplines.js';
-import { classifyRisk, emergencyTemplate, sensitiveInstruction, applySensitiveRequirements } from '../lib/safety.js';
+import { classifyRisk, childGender, sensitiveInstruction, applySensitiveRequirements } from '../lib/safety.js';
+import { personalizedEmergency, dropEmptySections } from '../lib/emergency.js';
 
 // Served only at /api/guidance: with a custom path, Netlify no longer serves the
 // default /.netlify/functions/guidance URL, so this per-IP fair-use limit (429)
@@ -418,7 +419,7 @@ function coerceGuidanceJson(text) {
   try {
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return text;
-    return JSON.stringify(normalizeGuidance(parsed));
+    return JSON.stringify(dropEmptySections(normalizeGuidance(parsed)));
   } catch {
     return text;
   }
@@ -455,14 +456,25 @@ export default async function handler(req) {
     const story = typeof body?.story === 'string' ? body.story.trim() : '';
     const risk = await classifyRisk(client, story);
     let userPrompt = prepared.userPrompt + sensitiveInstruction(risk, language);
-    // Emergency answers are fixed, brief templates, so the opening instruction
-    // never depends on model compliance.
+    // Emergency answers use a dedicated prompt; the fixed opening and the
+    // validation fallback keep the first instruction independent of the model.
     // ponytail: logs include kid stories/health notes — unset DEBUG_PROMPTS when done debugging
     const debug = !!process.env.DEBUG_PROMPTS;
     if (debug) console.log('--- PROMPT ---\n' + userPrompt);
     let safe;
+    const emergencyHeaders = {};
     if (risk.risk === 'emergency') {
-      safe = JSON.stringify(normalizeGuidance(emergencyTemplate(risk.topic, language, story)));
+      const kid = body?.kid && typeof body.kid === 'object' ? body.kid : null;
+      const gender = childGender(kid);
+      const result = await personalizedEmergency(
+        client,
+        buildGuidanceCompletionParams({ language, userPrompt: '' }),
+        { topic: risk.topic, language, kid, gender, story, description: describeChild(kid) },
+        readGuidanceCompletion,
+      );
+      safe = JSON.stringify(dropEmptySections(normalizeGuidance(result.answer)));
+      emergencyHeaders['X-Kidsit-Emergency'] = result.source;
+      if (result.errors.length) emergencyHeaders['X-Kidsit-Emergency-Errors'] = encodeURIComponent(result.errors.join('; '));
     } else {
       const text = await completeGuidance(client, { language, userPrompt });
       safe = coerceGuidanceJson(text);
@@ -478,7 +490,7 @@ export default async function handler(req) {
     if (debug) console.log('--- RESPONSE ---\n' + safe);
     // Only a produced answer counts against the daily fair-use cap.
     await recordUse(grant);
-    return new Response(safe, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    return new Response(safe, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', ...emergencyHeaders } });
   } catch (err) {
     const status = err?.code === 'truncated' || err?.code === 'empty' ? 502 : 500;
     return new Response(JSON.stringify({ error: err?.message || 'server error' }), {

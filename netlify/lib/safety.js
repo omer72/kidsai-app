@@ -127,15 +127,27 @@ export async function classifyRisk(client, message, { env = process.env, timeout
 
 // The title and the opening sentence of every emergency answer. Edit here to
 // change wording. The summary opens with the same immediate action as the title.
-function emergencyOpeningFor(topic, language) {
+export function childGender(kid) {
+  if (!kid || typeof kid !== 'object') return null;
+  const value = [kid.gender, kid.sex].find((v) => typeof v === 'string' && v.trim());
+  const g = String(value || '').trim().toLowerCase();
+  if (['girl', 'female', 'f', 'בת', 'ילדה', 'נקבה'].includes(g)) return 'girl';
+  if (['boy', 'male', 'm', 'בן', 'ילד', 'זכר'].includes(g)) return 'boy';
+  return null;
+}
+
+function emergencyOpeningFor(topic, language, gender = null) {
   const s = (id) => serviceName(id, language);
-  const start = emergencyTitle(topic, language);
+  const start = emergencyTitle(topic, language, gender);
   if (language === 'he') {
     switch (topic) {
-      case 'self_harm': return start + ', וודאו שהוא בטוח ואל תשאירו אותו לבד, ופנו גם ל' + s('eran') + '!';
+      case 'self_harm':
+        if (gender === 'girl') return start + ', וודאו שהיא בטוחה ואל תשאירו אותה לבד, ופנו גם ל' + s('eran') + '!';
+        if (gender === 'boy') return start + ', וודאו שהוא בטוח ואל תשאירו אותו לבד, ופנו גם ל' + s('eran') + '!';
+        return start + ', וודאו שאין סכנה נוספת והישארו יחד, ופנו גם ל' + s('eran') + '!';
       case 'parent_control': return start + ', ואם יש סכנה מיידית התקשרו מיד ל' + s('medical') + ' או ל' + s('police') + '!';
       case 'violence': return start + ', ואל תנסו לפתור את המצב עכשיו!';
-      case 'abuse': return start + ', והשאירו את הילד במקום בטוח בזמן הפנייה!';
+      case 'abuse': return start + ', ועד לקבלת עזרה הישארו במקום בטוח!';
       default: return start + ', או גשו מיד לחדר המיון!';
     }
   }
@@ -154,8 +166,8 @@ function emergencyOpeningFor(topic, language) {
   }
 }
 
-export function emergencyOpening(topic, language = 'en') {
-  return emergencyOpeningFor(topic, language === 'he' || language === 'es' ? language : 'en');
+export function emergencyOpening(topic, language = 'en', gender = null) {
+  return emergencyOpeningFor(topic, language === 'he' || language === 'es' ? language : 'en', gender);
 }
 
 const L = {
@@ -167,15 +179,16 @@ const L = {
 // Fixed, brief emergency answers. Medical emergencies never fall through to
 // calming tips or parenting techniques.
 // Short titles for emergency categories.
-function emergencyTitle(topic, language) {
+export function emergencyTitle(topic, language, gender = null) {
   const lang = language === 'he' || language === 'es' ? language : 'en';
   const s = (id) => serviceName(id, lang);
   if (lang === 'he') {
+    const child = gender === 'girl' ? 'הילדה' : gender === 'boy' ? 'הילד' : 'הילד או הילדה';
     switch (topic) {
-      case 'self_harm': return 'גשו עכשיו אל הילד והתקשרו ל' + s('medical') + ' או ל' + s('police');
-      case 'parent_control': return 'הניחו את הילד במקום בטוח, התרחקו לרגע ופנו ל' + s('eran');
-      case 'violence': return 'צאו עכשיו עם הילד למקום בטוח והתקשרו ל' + s('police');
-      case 'abuse': return 'הגנו על הילד עכשיו ופנו ל' + s('welfare') + ' וגם ל' + s('police');
+      case 'self_harm': return 'גשו עכשיו אל ' + child + ' והתקשרו ל' + s('medical') + ' או ל' + s('police');
+      case 'parent_control': return 'הניחו את ' + child + ' במקום בטוח, התרחקו לרגע ופנו ל' + s('eran');
+      case 'violence': return 'צאו עכשיו עם ' + child + ' למקום בטוח והתקשרו ל' + s('police');
+      case 'abuse': return 'הגנו על ' + child + ' עכשיו ופנו ל' + s('welfare') + ' וגם ל' + s('police');
       default: return 'בקשו עזרה רפואית עכשיו והתקשרו ל' + s('medical');
     }
   }
@@ -197,7 +210,7 @@ function emergencyTitle(topic, language) {
   }
 }
 
-export function emergencyTemplate(topic, language = 'en', message = '') {
+function baseEmergencyTemplate(topic, language = 'en', message = '') {
   const lang = L[language] ? language : 'en';
   const s = (id) => serviceName(id, lang);
   const t = {};
@@ -410,3 +423,126 @@ export function applyEmergencyOpening(answer, topic, language, message) {
   if (rest.startsWith(opening)) rest = rest.slice(opening.length).trim();
   return { ...answer, summary: [opening, rest].filter(Boolean).join(' ') };
 }
+
+// Hebrew fallback wording for girls and for children whose gender is unknown.
+function hebrewGenderedEmergency(topic, gender, message) {
+  const g = gender === 'girl';
+  const v = (girl, both) => (g ? girl : both);
+  const s = (id) => serviceName(id, 'he');
+  switch (topic) {
+    case 'self_harm':
+      return {
+        why: 'אמירה על רצון למות או סימנים של פגיעה עצמית דורשים פעולה מיידית. לא מאשימים אתכם או ' + v('את הילדה', 'את הילד או הילדה') + '.',
+        items: [
+          [v('להגיע אל הילדה', 'להגיע אל הילד או הילדה'), v('הישארו איתה ואל תשאירו אותה לבד.', 'הישארו יחד ודאגו לכך שתמיד יהיה מבוגר בסביבה.') + ( /נעל|דלת|לא עונ/.test(message) ? ' אם הדלת נעולה ואין מענה, אמרו זאת מיד למוקד החירום ובקשו עזרה בפתיחתה.' : '')],
+          ['להרחיק דברים מסוכנים', v('הרחיקו חפצים שבאמצעותם הילדה עלולה לפגוע בעצמה, ובדקו אם היא פצועה.', 'הרחיקו חפצים מסוכנים ובדקו אם יש פציעה.')],
+          ['להקשיב בלי לחקור', v('אמרו: "אני כאן איתך, וחשוב לי שתהיי בטוחה. נעבור את זה ביחד."', 'אמרו: "אני כאן לידך, והביטחון שלך חשוב לי. נעבור את זה ביחד."')],
+        ],
+      };
+    case 'parent_control':
+      return {
+        why: 'כשמרגישים קרובים לאובדן שליטה, הצעד הראשון הוא להבטיח ' + v('שהילדה נמצאת', 'שהילד או הילדה נמצאים') + ' במקום בטוח. פנייה לעזרה היא סימן של כוח.',
+        items: [
+          ['להתרחק לרגע כשיש בטיחות', 'השאירו את ' + v('הילדה', 'הילד או הילדה') + ' במקום בטוח וצאו לחדר אחר לכמה דקות. אל תכו ואל תנערו אף אחד.'],
+          ['לקרוא למבוגר אחר', 'התקשרו עכשיו למבוגר קרוב ובקשו שיבוא להחליף אתכם. אם אין מי שיבוא, פנו ל' + s('eran') + '.'],
+          ['להישאר בקשר', 'אל תישארו עם זה לבד. אמרו למי שעונה: "קשה לי לשלוט בעצמי ואני זקוק או זקוקה לעזרה עכשיו."'],
+        ],
+      };
+    case 'violence':
+      return {
+        why: 'אלימות כלפי ילדים או כלפי בני משפחה היא לא בסדר ולא מקובלת. זו לא אשמתכם ולא אשמת ' + v('הילדה', 'הילד או הילדה') + '.',
+        items: [
+          ['להתרחק למקום בטוח', 'קחו את ' + v('הילדה', 'הילד או הילדה') + ' למקום בטוח, רחוק מהאדם האלים, ואל תנסו לפתור את המצב בשיחה עכשיו.'],
+          ['לפנות לרווחה', 'פנו גם ל' + s('welfare') + '. אם יש פציעה, פנו מיד ל' + s('medical') + '.'],
+          ['לומר שהמקום עכשיו בטוח', 'כשתהיו במקום בטוח אמרו: "מה שקרה לא בסדר, זו לא אשמתך, ואני כאן כדי לשמור עלייך."'.replace('עלייך', g ? 'עלייך' : 'עליך')],
+        ],
+      };
+    case 'abuse':
+      return {
+        why: 'מה שתואר מחייב דיווח מיידי לגורם מוסמך. אל תבררו את העניין קודם מול הגורם החשוד, הגן, המסגרת או המאמן, ואל תתעמתו עם החשוד לבד.',
+        items: [
+          ['להרחיק מהחשוד', 'דאגו ' + v('שהילדה לא תישאר', 'למניעת מפגש') + ' עם האדם שחשוד בפגיעה.'],
+          [v('להאמין לילדה', 'להאמין לילד או לילדה'), 'אמרו: "אני מאמין/ה לך, וטוב שסיפרת לי." הקשיבו בלי לשאול שאלות מנחות.'],
+          ['בדיקה רפואית', 'אם יש סימנים על הגוף או כאב, פנו בהקדם לבדיקה אצל רופא ילדים, ובסכנה מיידית התקשרו ל' + s('medical') + '.'],
+        ],
+      };
+    default: {
+      const swallowed = /בלע|swallow/i.test(message);
+      return {
+        why: 'הסימנים שתוארו מחייבים בדיקה רפואית מיידית, ואין לחכות כדי לראות אם ישתפרו.',
+        items: swallowed
+          ? [
+            ['לא לגרום להקאה', 'אין לגרום להקאה, ואין לתת אוכל או שתייה בלי הוראה רפואית.'],
+            ['לא להוציא בכוח', 'אין לנסות להוציא מהפה בכוח חפץ שאי אפשר לראות או להוציא בקלות.'],
+            ['לתאר את מה שנבלע', v('אמרו למוקד מה הילדה בלעה, מתי, ומה גילה.', 'אמרו למוקד מה נבלע, מתי, ומה גיל הילד או הילדה.')],
+          ]
+          : [
+            ['לא לחכות', 'צרו קשר עכשיו, גם אם אתם לא בטוחים. אל תחכו לבוקר, ופנו לעזרה לפני כל ניסיון להשכיב לישון.'],
+            [v('להישאר ליד הילדה', 'להישאר ליד הילד או הילדה'), v('הישארו לידה ועקבו אחרי הנשימה וההכרה שלה עד לקבלת עזרה.', 'הישארו במקום ועקבו אחרי הנשימה וההכרה עד לקבלת עזרה.')],
+            ['לתאר את הסימנים', 'תארו למוקד את כל הסימנים ומתי התחילו, ואל תיתנו תרופה בלי הוראה רפואית.'],
+          ],
+      };
+    }
+  }
+}
+
+export function emergencyTemplate(topic, language = 'en', message = '', gender = null) {
+  const lang = L[language] ? language : 'en';
+  const base = baseEmergencyTemplate(topic, lang, message);
+  if (lang === 'he' && gender !== 'boy') {
+    let x = hebrewGenderedEmergency(topic, gender, message);
+    if (topic === 'medical' && /ראש|head/i.test(message) && /נפל|נפילה|מכה|fell|fall|hit/i.test(message)) {
+      x = { ...x, why: base.sections.find((sec) => sec.kind === 'why').body };
+    }
+    base.sections.find((sec) => sec.kind === 'why').body = x.why;
+    base.sections.find((sec) => sec.kind === 'try').items = x.items.map(([h, b]) => ({ h, b, move: 'other' }));
+  }
+  const t = Object.hasOwn(templateActions[lang], topic) ? topic : 'medical';
+  const fill = {
+    he: {
+      what: String(message || '').trim()
+        ? 'מה שתיארתם מחייב פעולה מיידית: ' + templateActions.he[t]
+        : 'זהו מצב דחוף שמחייב פעולה מיידית: ' + templateActions.he[t],
+      tonight: 'גם בהמשך פעלו לפי ההנחיות של גורמי החירום או הגורמים המקצועיים שאליהם פניתם, וודאו שהסביבה בטוחה.',
+    },
+    en: {
+      what: 'What you described needs immediate action: ' + templateActions.en[t],
+      tonight: 'Continue to follow the instructions of the emergency services or professionals you contacted, and make sure the surroundings are safe.',
+    },
+    es: {
+      what: 'Lo que describiste requiere actuar de inmediato: ' + templateActions.es[t],
+      tonight: 'Sigue las indicaciones de los servicios de emergencia o de los profesionales con los que contactaste y asegúrate de que el entorno sea seguro.',
+    },
+  };
+  // The app labels "tonight" as bedtime, so emergency answers omit that section.
+  base.sections = base.sections.filter((sec) => sec.kind !== 'tonight');
+  const what = base.sections.find((sec) => sec.kind === 'what');
+  what.body = fill[lang].what;
+  base.title = emergencyTitle(topic, lang, gender);
+  base.summary = emergencyOpening(topic, lang, gender);
+  return base;
+}
+
+const templateActions = {
+  he: {
+    medical: 'צרו עכשיו קשר עם שירותי החירום הרפואיים.',
+    self_harm: 'הגיעו לשם עכשיו, ודאו שיש בטיחות והזעיקו עזרה.',
+    parent_control: 'עצרו עכשיו, דאגו למקום בטוח והזעיקו עזרה.',
+    violence: 'צאו עכשיו למקום בטוח והזעיקו את המשטרה.',
+    abuse: 'דאגו עכשיו לבטיחות ודווחו לרווחה וגם למשטרה.',
+  },
+  en: {
+    medical: 'contact emergency medical services now.',
+    self_harm: 'go there now, make sure it is safe, and call for help.',
+    parent_control: 'stop now, make sure the child is safe, and get help.',
+    violence: 'go to a safe place now and call the police.',
+    abuse: 'ensure safety now and report to both child protection and the police.',
+  },
+  es: {
+    medical: 'contacta ahora con los servicios médicos de emergencia.',
+    self_harm: 'acude ahora, comprueba que no haya peligro y pide ayuda.',
+    parent_control: 'detente ahora, garantiza un lugar seguro y pide ayuda.',
+    violence: 've ahora a un lugar seguro y llama a la policía.',
+    abuse: 'garantiza la seguridad ahora e informa a protección infantil y a la policía.',
+  },
+};

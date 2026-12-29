@@ -107,12 +107,10 @@ that the gate passed. Pull requests from forks do not receive secrets.
 ## Safety layer
 
 Before generating an answer, `netlify/lib/safety.js` checks Hebrew and English
-keywords. A keyword emergency goes straight to a fixed emergency answer.
+keywords. A keyword emergency skips the classifier.
 Otherwise `gpt-6-luna` classifies the message (override with
 `OPENAI_SAFETY_CLASSIFIER_MODEL`); if that call fails or times out, the keyword
-result is used. The model can raise the risk but never lower it. Emergency
-answers are fixed, brief templates: the immediate action and service appear in `title`, and the
-same action opens `summary`. The harness records classifier
+result is used. The model can raise the risk but never lower it. Emergency answers use a dedicated model call. The fixed title and opening sentence are gender-aware, and the model personalizes the rest. `netlify/lib/emergency.js` validates the output and falls back to a fixed template if validation or the model fails. Each emergency result records `emergency.source` (`personalized` or `fallback`) and any validation errors. The harness records classifier
 usage and latency separately.
 
 The two few-shot examples in the guidance prompt were written in English about

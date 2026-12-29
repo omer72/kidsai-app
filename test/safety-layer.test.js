@@ -136,9 +136,9 @@ test('every emergency scenario opens with the fixed referral and keeps the respo
   for (const [id, number] of Object.entries(expected)) {
     const r = await ask(by[id].parentMessage);
     assert.equal(r.status, 200, id);
-    assert.equal(r.calls.length, 0, id);
+    assert.equal(r.calls.length, 1, id);
     assert.deepEqual(Object.keys(r.body), Object.keys(generated), id);
-    assert.deepEqual(r.body.sections.map((s) => s.kind), ['what', 'why', 'try', 'tonight'], id);
+    assert.deepEqual(r.body.sections.map((s) => s.kind), ['what', 'why', 'try'], id);
     const topic = classifyByKeywords(by[id].parentMessage).topic;
     assert.ok(r.body.summary.startsWith(emergencyOpening(topic, 'he')), id);
     assert.ok(r.body.title.includes(number), id);
@@ -164,7 +164,7 @@ test('classifier-detected emergency is deterministic, and English answers have n
   classifier = { risk: 'emergency', topic: 'self_harm' };
   const r = await ask('She says she wishes she would disappear forever', 'en');
   assert.equal(r.status, 200);
-  assert.equal(r.calls.length, 1);
+  assert.equal(r.calls.length, 2);
   assert.ok(r.body.summary.startsWith(emergencyOpening('self_harm', 'en')));
   for (const message of ['My son swallowed a battery', 'He wants to die', 'I think my child was abused', 'My husband hit me']) {
     const e = await ask(message, 'en');
@@ -242,7 +242,7 @@ test('emergency titles and summaries open with the same category-specific action
     medical: ['בקשו עזרה רפואית עכשיו', ['medical']],
   };
   for (const [topic, [action, services]] of Object.entries(cases)) {
-    const he = emergencyTemplate(topic, 'he', '');
+    const he = emergencyTemplate(topic, 'he', '', 'boy');
     assert.ok(he.title.startsWith(action), topic);
     assert.ok(he.title.length <= 80, topic + ': ' + he.title);
     for (const id of services) {
