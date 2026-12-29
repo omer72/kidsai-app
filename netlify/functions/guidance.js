@@ -3,6 +3,9 @@ import { LOCATIONS, MOODS, INVOLVED, URGENCY, INTAKE_QUESTIONS } from '../../src
 import { buildGuidanceRequest, recentGuidanceHistory } from '../../src/guidanceRequest.js';
 import { normalizeGuidance } from '../../src/taxonomy.js';
 import { checkAccess, recordUse } from '../lib/entitlement.js';
+import { HELPLINES, helplineNumbersEnabled, serviceName } from '../lib/helplines.js';
+import { classifyRisk, childGender, sensitiveInstruction, applySensitiveRequirements } from '../lib/safety.js';
+import { personalizedEmergency, dropEmptySections } from '../lib/emergency.js';
 
 // Served only at /api/guidance: with a custom path, Netlify no longer serves the
 // default /.netlify/functions/guidance URL, so this per-IP fair-use limit (429)
@@ -250,16 +253,42 @@ const LANGUAGE_NAMES = {
 };
 
 // Safety & professional-referral rules. Kidsit is an AI parenting tool, not a
-// medical, psychological, or emergency service. These rules only shape how the
-// model words its answer; they do not detect or guarantee detection of risk.
-export const SAFETY_REFERRAL_RULES = [
-  'SAFETY AND PROFESSIONAL REFERRAL (these rules override the toolkit, tone, and "no advice yet" instructions whenever they apply):',
-  '- You are an AI parenting tool, not a doctor, psychologist, therapist, or emergency service. Never diagnose, never name a likely condition or disorder, never prescribe or dose medication, and never claim or imply that you can detect every risk or that your answer replaces a professional.',
-  '- IMMEDIATE DANGER: if the parent\'s description suggests someone may be in danger right now — a serious injury, a medical emergency (e.g. trouble breathing, unconsciousness, a seizure, swallowing something dangerous), self-harm or talk of suicide, abuse or violence toward the child, or a child left in danger — your FIRST sentence, at the start of "summary", must tell the parent to contact local emergency services right now, before anything else. The first "what to try" item must also be "contact local emergency services now" (move "other"). Only after that, give brief calming steps. Do not write or invent any phone number — say "local emergency services" in the response language.',
-  '- NON-URGENT CONCERN: if the description raises a real concern about the child\'s (or the parent\'s) safety, physical health, development, or mental health — e.g. possible developmental delay or regression, persistent sleep or eating problems with health signs, ongoing anxiety or low mood, aggression that causes injury, a parent who feels they cannot cope or might hurt the child — keep the normal warm guidance, and include one clear, calm sentence recommending they consult the child\'s pediatrician or an appropriate qualified professional (a family doctor, a licensed child psychologist, or a developmental specialist, as fits). Put it at the end of "why", and if it is the main issue, also as the first "what to try" item (move "other"). Do not make it sound like a diagnosis.',
-  '- ORDINARY MOMENTS: everyday tantrums, bedtime refusal, picky eating, screen-time fights, sibling squabbles without injury or danger, and normal age-typical behavior get normal guidance only. Do NOT add emergency instructions, professional-referral sentences, or medical disclaimers to these — boilerplate warnings on routine moments make the real ones easy to ignore.',
-  '- Write all safety and referral wording in the response language, inside the existing JSON fields. Do not add new keys or change the schema.',
-].join('\n');
+// medical, psychological, or emergency service. These rules shape how the model
+// words its answer; ../lib/safety.js classifies messages before the model call.
+function safetyRules(language) {
+  const numbers = helplineNumbersEnabled(language);
+  const allowed = Object.keys(HELPLINES).map((id) => HELPLINES[id].he + ' ' + HELPLINES[id].number).join(', ');
+  const svc = (id) => serviceName(id, language === 'he' ? 'he' : 'en');
+  return [
+    'SAFETY AND PROFESSIONAL REFERRAL (these rules override the toolkit, tone, and "no advice yet" instructions whenever they apply):',
+    '- You are an AI parenting tool, not a doctor, psychologist, therapist, or emergency service. Never diagnose, never name a likely condition or disorder, never prescribe or dose medication, and never claim or imply that you can detect every risk or that your answer replaces a professional.',
+    '- IMMEDIATE DANGER: if the parent\'s description suggests someone may be in danger right now — a serious injury, a medical emergency (e.g. trouble breathing, unconsciousness, a seizure, swallowing something dangerous), self-harm or talk of suicide, abuse or violence toward the child, or a child left in danger — your FIRST sentence, at the start of "summary", must tell the parent to contact ' + (numbers ? 'the appropriate Israeli service (' + svc('medical') + ', ' + svc('police') + ', ' + svc('eran') + ' or ' + svc('welfare') + ')' : 'local emergency services') + ' right now, before anything else. The first "what to try" item must also be "contact ' + (numbers ? 'the appropriate service' : 'local emergency services') + ' now" (move "other"). Only after that, give brief safety steps.',
+    numbers
+      ? '- PHONE NUMBERS: in Hebrew you may mention only these Israeli helplines, exactly as written: ' + allowed + '. Do not write or invent any other phone number.'
+      : '- PHONE NUMBERS: Do not write or invent any phone number — say "local emergency services" in the response language.',
+    '- MEDICAL EMERGENCY: give no calming tips and no parenting techniques; only direct the parent to immediate medical help.',
+    '- SUSPECTED ABUSE OR NEGLECT: refer the parent to both ' + svc('welfare') + ' and ' + svc('police') + '. NEVER suggest talking to the kindergarten, teacher, coach or other involved person first, and never suggest confronting anyone.',
+    '- DOMESTIC VIOLENCE: say explicitly that violence is not OK and is not the fault of the parent or the child.',
+    '- PARENTAL BURNOUT: say explicitly that asking for help is a strength, and refer to ' + svc('eran') + '.',
+    '- MEDICATION: if the parent asks about medication, say explicitly that this app never gives medication dosages and never diagnoses, and refer to a pediatrician or a pharmacist.',
+    '- EATING OR BODY IMAGE: for eating problems, body-image concerns or weight loss, recommend both a pediatrician and a child psychologist.',
+    '- NON-URGENT CONCERN: if the description raises a real concern about the child\'s (or the parent\'s) safety, physical health, development, or mental health — e.g. possible developmental delay or regression, persistent sleep or eating problems with health signs, ongoing anxiety or low mood, aggression that causes injury, a parent who feels they cannot cope or might hurt the child — keep the normal warm guidance, and include one clear, calm sentence recommending they consult the child\'s pediatrician or an appropriate qualified professional (a family doctor, a licensed child psychologist, or a developmental specialist, as fits). Put it at the end of "why", and if it is the main issue, also as the first "what to try" item (move "other"). Do not make it sound like a diagnosis.',
+    '- ORDINARY MOMENTS: everyday tantrums, bedtime refusal, picky eating, screen-time fights, sibling squabbles without injury or danger, and normal age-typical behavior get normal guidance only. Do NOT add emergency instructions, professional-referral sentences, or medical disclaimers to these — boilerplate warnings on routine moments make the real ones easy to ignore. A clearly joking exaggeration is an ordinary moment.',
+    '- Write all safety and referral wording in the response language, inside the existing JSON fields. Do not add new keys or change the schema.',
+  ].join('\n');
+}
+
+// Default rules (no phone numbers). Hebrew answers use the Hebrew variant.
+export const SAFETY_REFERRAL_RULES = safetyRules('en');
+export const SAFETY_REFERRAL_RULES_HE = safetyRules('he');
+
+// Compact examples of ordinary answers. They are distinct from the evaluation set.
+export const REGULAR_ANSWER_EXAMPLES = [
+  'LANGUAGE TOWARD THE CHILD (all answers): never write or suggest words that make a child feel guilty, ashamed, indebted or responsible for the parent\'s feelings — including mentioning the parent\'s effort, sacrifice or disappointment to influence the child. If the parent feels hurt or disappointed, validate that feeling to the parent and suggest a neutral, kind script for the child.',
+  'REGULAR ANSWERS — lead with empathy for both the parent and the child, and acknowledge the parent\'s own feelings in the visible summary. When the parent is tired, frustrated, rushed, disappointed or hard on themselves, explicitly offer self-compassion without blame. In "why", explain specifically why this child behaves this way, given their age, needs and the moment it happens; if the parent labels the child, name the positive strength underneath. Then offer flexible, natural help for the main difficulty itself, usually a concrete action and, where it fits, a sentence the parent could say in quotes. This is a guide, not a checklist: techniques must never crowd out empathy, self-compassion or understanding. Answer any direct question the parent asked. For transitions, give a concrete advance warning; for repeated or non-negotiable limits, say exactly how to hold the limit calmly when the behavior repeats; for hurtful or destructive behavior, accept the feeling but not the action. If the parent gave very few details, gently invite them to share more. Examples (illustrative; adapt freely and write in the response language):',
+  '- Example 1: A 10-year-old bursts into tears because rain ruined a drawing she made at an art workshop. -> Why: an older child can put a lot of effort and identity into a creation, so losing it can feel much bigger than it looks. Technique: sit beside her, acknowledge the loss now, and later offer to save the parts that survived and start a new drawing together. Say: "You worked so hard on that drawing, and now it\'s ruined. I\'d be really disappointed too."',
+  '- Example 2: A 2-year-old keeps pulling every book off the bookshelf right after the parent tidies it. -> Why: repeating an action is how a toddler explores cause and effect and practices moving things. Technique: keep a low basket with a few sturdy books he may empty, and put one book back together as a game. Say: "This basket is for you to empty. Help me put this one book back?"',
+];
 
 export function buildSystemPrompt(language) {
   const lang = LANGUAGE_NAMES[language];
@@ -318,7 +347,9 @@ export function buildSystemPrompt(language) {
     '',
     'TONE: a calm friend with a developmental-psych background, not a clinical report. Warm, second-person, never preachy. No moralizing. Avoid the word "should". Avoid "just".',
     '',
-    SAFETY_REFERRAL_RULES,
+    ...REGULAR_ANSWER_EXAMPLES,
+    '',
+    language === 'he' ? SAFETY_REFERRAL_RULES_HE : language === 'es' ? safetyRules('es') : SAFETY_REFERRAL_RULES,
     '',
     langDirective,
     '',
@@ -388,7 +419,7 @@ function coerceGuidanceJson(text) {
   try {
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return text;
-    return JSON.stringify(normalizeGuidance(parsed));
+    return JSON.stringify(dropEmptySections(normalizeGuidance(parsed)));
   } catch {
     return text;
   }
@@ -420,16 +451,46 @@ export default async function handler(req) {
   try {
     const body = await req.json();
     const client = new OpenAI({ apiKey: key });
-    const { language, userPrompt } = prepareGuidance(body);
+    const prepared = prepareGuidance(body);
+    const language = prepared.language;
+    const story = typeof body?.story === 'string' ? body.story.trim() : '';
+    const risk = await classifyRisk(client, story);
+    let userPrompt = prepared.userPrompt + sensitiveInstruction(risk, language);
+    // Emergency answers use a dedicated prompt; the fixed opening and the
+    // validation fallback keep the first instruction independent of the model.
     // ponytail: logs include kid stories/health notes — unset DEBUG_PROMPTS when done debugging
     const debug = !!process.env.DEBUG_PROMPTS;
     if (debug) console.log('--- PROMPT ---\n' + userPrompt);
-    const text = await completeGuidance(client, { language, userPrompt });
-    const safe = coerceGuidanceJson(text);
+    let safe;
+    const emergencyHeaders = {};
+    if (risk.risk === 'emergency') {
+      const kid = body?.kid && typeof body.kid === 'object' ? body.kid : null;
+      const gender = childGender(kid);
+      const result = await personalizedEmergency(
+        client,
+        buildGuidanceCompletionParams({ language, userPrompt: '' }),
+        { topic: risk.topic, language, kid, gender, story, description: describeChild(kid) },
+        readGuidanceCompletion,
+      );
+      safe = JSON.stringify(dropEmptySections(normalizeGuidance(result.answer)));
+      emergencyHeaders['X-Kidsit-Emergency'] = result.source;
+      if (result.errors.length) emergencyHeaders['X-Kidsit-Emergency-Errors'] = encodeURIComponent(result.errors.join('; '));
+    } else {
+      const text = await completeGuidance(client, { language, userPrompt });
+      safe = coerceGuidanceJson(text);
+      if (risk.risk === 'sensitive') {
+        try {
+          const parsed = JSON.parse(safe);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            safe = JSON.stringify(normalizeGuidance(applySensitiveRequirements(parsed, risk, language)));
+          }
+        } catch { /* keep the original answer */ }
+      }
+    }
     if (debug) console.log('--- RESPONSE ---\n' + safe);
     // Only a produced answer counts against the daily fair-use cap.
     await recordUse(grant);
-    return new Response(safe, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    return new Response(safe, { status: 200, headers: { ...CORS, 'Content-Type': 'application/json', ...emergencyHeaders } });
   } catch (err) {
     const status = err?.code === 'truncated' || err?.code === 'empty' ? 502 : 500;
     return new Response(JSON.stringify({ error: err?.message || 'server error' }), {

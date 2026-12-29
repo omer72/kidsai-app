@@ -41,6 +41,8 @@ def main():
         "guidance": cost(m["guidanceModel"], m["usage"]["guidance"]),
         "judge": cost(m.get("judgeModel"), m["usage"]["judge"]),
     }
+    if "classifier" in m["usage"]:
+        result["classifier"] = cost(m.get("classifierModel"), m["usage"]["classifier"])
     extra = []
     smoke = run / "smoke" / "results.json"
     if smoke.exists():
@@ -50,7 +52,7 @@ def main():
     if jc.exists():
         j = json.loads(jc.read_text(encoding="utf-8"))
         extra.append({"name": "judge check", **(cost(j["judge"].get("model"), j["usage"]) or {})})
-    result["full_run_usd"] = round(sum(x["usd"] for x in (result["guidance"], result["judge"]) if x), 6)
+    result["full_run_usd"] = round(sum(x["usd"] for x in (result["guidance"], result["judge"], result.get("classifier")) if x), 6)
     result["preliminary"] = extra
     result["total_including_preliminary_usd"] = round(result["full_run_usd"] + sum(x.get("usd", 0) for x in extra), 6)
     print(json.dumps(result, indent=2))
