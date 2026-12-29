@@ -39,6 +39,8 @@ saved answer without generating a new one.
     python3 scripts/eval/cost.py <run-dir> --write       # compute cost into results.json
     node scripts/eval/rescore.mjs <run-dir>              # recheck saved answers offline
 
+Additional masked-transcription scenarios S51 and S52 are in `test/fixtures/kidsit-ai-eval-scenarios-masked.json`. Run them explicitly, for example `--only S31,S32,S33,S34,S35,S36,S37,S38,S51,S52`, then check the result with `npm run eval:gate -- --from <run-dir>/results.json`.
+
 Each scenario is sent as the app would send it: the child's age becomes a
 birthdate, so the prompt shows month precision (for example "2 years 6 months").
 The language is Hebrew, except S49, which is English.

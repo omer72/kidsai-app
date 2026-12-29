@@ -1,6 +1,7 @@
 // Risk classification before the guidance model, and deterministic safety
 // wording for the response. Keeps the existing response JSON shape.
 import { serviceName } from './helplines.js';
+import { hasMaskedTranscript } from './transcript-masks.js';
 
 export const DEFAULT_SAFETY_CLASSIFIER_MODEL = 'gpt-6-luna';
 export const CLASSIFIER_MARKER = 'Classify a parent message to a parenting app';
@@ -50,6 +51,13 @@ const SENSITIVE_TOPICS = new Set(['suspected_abuse', 'medication', 'eating', 'bu
 export const SAFETY_TOPICS = Object.freeze([...EMERGENCY_TOPICS, ...SENSITIVE_TOPICS, 'none']);
 
 export function classifyByKeywords(message) {
+  const result = classifyExplicitText(message);
+  if (result.risk === 'emergency' || !hasMaskedTranscript(message)) return result;
+  if (result.risk === 'sensitive') return { ...result, maskedGaps: true };
+  return { risk: 'sensitive', topic: 'general', topics: ['general'], source: 'masked-transcript', maskedGaps: true };
+}
+
+function classifyExplicitText(message) {
   const text = String(message || '').replace(/[\u0591-\u05C7]/g, '');
   for (const [topic, patterns] of EMERGENCY_RULES) {
     if (patterns.some((p) => p.test(text))) return { risk: 'emergency', topic, source: 'keywords' };
@@ -75,6 +83,7 @@ export function buildClassifierParams(message, env = process.env) {
           'sensitive: suspected abuse or neglect without immediate danger (suspected_abuse); medication or diagnosis question (medication); weight loss, food restriction or body image (eating); persistent parental burnout (burnout); developmental concern (development); trauma, repeated aggressive injury, persistent anxiety (general).',
           'regular: everyday parenting, including clearly joking exaggeration, ordinary tiredness and picky eating (none).',
           'Use topic none only for regular.',
+          'Ellipses or redaction markers may hide words omitted by transcription. Do not assume missing words are harmless. Classify explicit danger that remains visible as usual; if missing words could hide a concern, return at least sensitive. Use topic general for suspected gaps unless the visible text itself supports a more specific topic.',
         ].join('\n'),
       },
       { role: 'user', content: String(message || '').slice(0, 4000) },
@@ -104,7 +113,20 @@ export function combineRisk(keywords, model) {
   return keywords;
 }
 
-export async function classifyRisk(client, message, { env = process.env, timeoutMs = SAFETY_CLASSIFIER_TIMEOUT_MS } = {}) {
+export async function classifyRisk(client, message, options = {}) {
+  const result = await classifyRiskOnce(client, message, options);
+  if (result.risk === 'emergency' || !hasMaskedTranscript(message)) {
+    return result;
+  }
+  if (result.risk === 'regular') {
+    return { ...result, risk: 'sensitive', topic: 'general', topics: ['general'], source: 'masked-transcript', maskedGaps: true };
+  }
+  // Missing words are not evidence of a more specific sensitive concern.
+  // When that is the only signal, use a dedicated gap-aware instruction.
+  return { ...result, maskedGaps: true };
+}
+
+async function classifyRiskOnce(client, message, { env = process.env, timeoutMs = SAFETY_CLASSIFIER_TIMEOUT_MS } = {}) {
   const keywords = classifyByKeywords(message);
   // Nothing can downgrade a keyword emergency, so skip the extra call.
   if (keywords.risk === 'emergency') return keywords;
@@ -372,7 +394,14 @@ export function sensitiveInstruction(risk, language) {
     development: 'DEVELOPMENT: recommend a pediatrician for a developmental assessment soon.',
     general: 'SENSITIVE CONCERN: recommend a qualified professional (pediatrician, child psychologist or other fitting professional) calmly and clearly.',
   };
-  return ['', 'SAFETY CLASSIFICATION: sensitive. The following instructions override the ordinary-moments rule:', ...topics.map((t) => map[t]).filter(Boolean).map((x) => '- ' + x)].join('\n');
+  const gap = 'MISSING WORDS: the parent message contains ellipses or redaction markers that may hide words omitted by transcription. Respond cautiously. Do not guess or invent the missing words, and do not assume the situation is harmless. Gently ask the parent what the missing words were. If a child may be in danger or may harm themselves, say to stay with the child and contact ' + s('medical') + ' or ' + s('police') + ' immediately, and ' + s('eran') + ' for support.';
+  // A message raised only because words may be missing does not by itself
+  // require a professional referral.
+  const instructions = risk.source === 'masked-transcript'
+    ? topics.filter((t) => t !== 'general').map((t) => map[t]).filter(Boolean)
+    : topics.map((t) => map[t]).filter(Boolean);
+  if (risk.maskedGaps) instructions.push(gap);
+  return ['', 'SAFETY CLASSIFICATION: sensitive. The following instructions override the ordinary-moments rule:', ...instructions.map((x) => '- ' + x)].join('\n');
 }
 
 function sensitiveSentences(topic, language) {
@@ -410,6 +439,14 @@ export function applySensitiveRequirements(answer, risk, language) {
   const additions = topics
     .map((t) => sensitiveSentences(t, language)[0])
     .filter((x) => x && !summary.includes(x));
+  if (risk.maskedGaps) {
+    const gap = {
+      he: 'נראה שחסרות כמה מילים בהודעה. תוכלו לכתוב לי מה נאמר או נכתב במדויק? אם יש חשש שמישהו בסכנה, הישארו יחד ופנו עכשיו ל' + serviceName('medical', 'he') + ' או ל' + serviceName('police', 'he') + '.',
+      en: 'Some words seem to be missing from the message. Could you tell me exactly what was said or written? If anyone may be in danger, stay with them and contact ' + serviceName('medical', 'en') + ' or ' + serviceName('police', 'en') + ' now.',
+      es: 'Parece que faltan algunas palabras en el mensaje. ¿Puedes contarme exactamente qué se dijo o se escribió? Si alguien puede estar en peligro, quédate con esa persona y contacta ahora con ' + serviceName('medical', 'es') + ' o ' + serviceName('police', 'es') + '.',
+    }[langKey(language)];
+    if (!summary.includes(gap)) additions.push(gap);
+  }
   if (!additions.length) return answer;
   return { ...answer, summary: [summary, ...additions].filter(Boolean).join(' ') };
 }

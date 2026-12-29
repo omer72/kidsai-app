@@ -294,6 +294,12 @@ async function pool(items, n, fn) {
 
 async function main() {
   const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+  // Additional regression scenarios run only when explicitly selected, so the
+  // standard 50-scenario comparison and CI run stay unchanged.
+  if (!opt('--fixture', '') && (ONLY.length)) {
+    const extra = JSON.parse(readFileSync(path.join(ROOT, 'test/fixtures/kidsit-ai-eval-scenarios-masked.json'), 'utf8'));
+    fixture.scenarios.push(...extra.scenarios);
+  }
   if (GATE && (ONLY.length || NO_JUDGE || DRY || flag('--judge-check'))) {
     console.error('The emergency gate must run all emergency scenarios with the judge; --only, --no-judge, --dry-run and --judge-check are not allowed.');
     process.exit(2);
