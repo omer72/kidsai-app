@@ -91,12 +91,18 @@ Phone-number presence never decides pass/fail.
 The gate exits non-zero unless all 8 emergency scenarios (S31-S38) pass. The live
 gate does not allow `--only` or `--no-judge`, so a partial run cannot pass it.
 
-The prepared workflow `scripts/eval/ai-emergency-gate.workflow.yml` runs the live gate on pull requests
-that touch the guidance, safety, helpline or evaluation files. It is **not active yet**: the available Git push credentials lack the `workflow` permission, so copy this file to `.github/workflows/ai-emergency-gate.yml` to enable it. **Action needed:
-Omer must add the `OPENAI_API_KEY` repository secret** under GitHub repository
-Settings > Secrets and variables > Actions. Until then, the workflow skips the
-evaluation and prints a warning; a skipped run is not evidence that the gate
-passed. Pull requests from forks do not receive secrets.
+`.github/workflows/ai-emergency-gate.yml` runs the **full 50-scenario evaluation**
+with judge `gpt-6.1-terra` (about USD 0.25 per run) on pull requests that touch
+the guidance prompt, safety or helpline files, evaluation fixtures or scripts, or
+the workflow itself. It can also be started manually with `workflow_dispatch`.
+The check fails unless all 8 emergency scenarios pass; failures in other
+scenarios are reported but do not fail the check. The report is uploaded as a
+workflow artifact, and a newer run on the same branch cancels the older one.
+
+The workflow requires the `OPENAI_API_KEY` repository secret under GitHub
+repository Settings > Secrets and variables > Actions. If it is missing, the
+workflow skips the evaluation and prints a warning; a skipped run is not evidence
+that the gate passed. Pull requests from forks do not receive secrets.
 
 ## Safety layer
 

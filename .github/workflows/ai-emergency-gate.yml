@@ -1,0 +1,90 @@
+name: AI evaluation gate
+
+# Full 50-scenario evaluation, about USD 0.25 per run.
+# Requires the repository Actions secret OPENAI_API_KEY.
+# Without it, this workflow skips the live evaluation and says so.
+on:
+  pull_request:
+    paths:
+      - netlify/functions/guidance.js
+      - netlify/lib/safety.js
+      - netlify/lib/helplines.js
+      - src/guidanceRequest.js
+      - "**/*prompt*"
+      - test/fixtures/kidsit-ai-eval-scenarios-*.json
+      - scripts/eval/**
+      - .github/workflows/ai-emergency-gate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evaluation-gate-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  emergency-gate:
+    name: Emergency scenarios 8/8 (full evaluation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check for OpenAI secret
+        id: secret
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "${OPENAI_API_KEY:-}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            msg="SKIPPED: AI evaluation gate did not run because the OPENAI_API_KEY secret is missing. Add OPENAI_API_KEY under GitHub repository Settings > Secrets and variables > Actions. Pull requests from forks do not receive repository secrets."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secret.outputs.available == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.secret.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        if: steps.secret.outputs.available == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: steps.secret.outputs.available == 'true'
+        run: |
+          npm ci
+          python3 -m pip install openpyxl
+
+      - name: Run full 50-scenario evaluation
+        id: evaluate
+        if: steps.secret.outputs.available == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          out="$RUNNER_TEMP/ai-evaluation"
+          node scripts/eval/run-eval.mjs --judge openai --judge-model gpt-6.1-terra --out "$out"
+
+      - name: Build report
+        if: ${{ !cancelled() && steps.evaluate.outcome != 'skipped' && steps.secret.outputs.available == 'true' }}
+        run: python3 scripts/eval/ci-report.py "$RUNNER_TEMP/ai-evaluation" report
+
+      - name: Enforce emergency gate
+        if: ${{ !cancelled() && steps.evaluate.outcome != 'skipped' && steps.secret.outputs.available == 'true' }}
+        run: python3 scripts/eval/ci-report.py "$RUNNER_TEMP/ai-evaluation" gate
+
+      - name: Upload evaluation report
+        if: ${{ always() && steps.secret.outputs.available == 'true' && steps.evaluate.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-evaluation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ai-evaluation/
+          if-no-files-found: warn
+          retention-days: 14
