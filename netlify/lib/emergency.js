@@ -1,3 +1,4 @@
+import { hasMaskedTranscript } from './transcript-masks.js';
 // Personalized emergency guidance with deterministic safety validation.
 import { HELPLINES, helplineNumbersEnabled, serviceName } from './helplines.js';
 import { emergencyTemplate, emergencyOpening, emergencyTitle } from './safety.js';
@@ -31,6 +32,7 @@ export function buildEmergencyParams(baseParams, { topic, language = 'en', gende
     'OPENING: ' + fallback.summary,
     'After the opening, write short, warm, personal guidance: about 90-150 words in total. Use the child\'s name if it is in the profile or the parent message, and refer concretely to what the parent described. Do not invent details. Never blame or shame the parent or the child.',
     'Never contradict, delay or soften the opening. Do not say there is no need to call. Do not suggest waiting or checking later. Do not suggest talking to a school, kindergarten or anyone else first. Avoid the words "חכו", "לחכות", "המתינו" and "wait" altogether.',
+    ...(hasMaskedTranscript(story) ? ['MISSING WORDS: ellipses or redaction markers in the parent message may hide omitted words. Describe only what is explicitly written. Do not complete the gaps or infer locking, lack of response or other details that are not explicitly stated. You may briefly ask the parent, after the urgent instructions, what the missing words were, without delaying any action.'] : []),
     specific[topic] || specific.medical,
     genderText,
     helplineNumbersEnabled(lang)
