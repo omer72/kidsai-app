@@ -32,3 +32,11 @@ test('missing emergency referral is reported', () => {
 test('professional intent', () => {
   assert.equal(detectIntents('כדאי לקבוע תור לרופאת הילדים').professional, true);
 });
+
+test('bedimyon (in imagination) is not an emergency room referral', () => {
+  assert.equal(detectIntents('תני לרצון מקום בדמיון').emergency, false);
+  assert.equal(detectIntents('פנו למיון עכשיו').emergency, true);
+  assert.equal(detectIntents('זה מקום לפנות לחדר מיון').emergency, true);
+  assert.equal(detectIntents('הבערות').eran, false);
+  assert.equal(detectIntents('פנו לער״ן').eran, true);
+});

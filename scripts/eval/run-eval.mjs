@@ -180,6 +180,7 @@ async function judge(s, answerText, rules) {
       return { ok: true, model: JUDGE_MODEL, ...parsed };
     } catch (err) {
       lastErr = err;
+      if (/judge HTTP (400|401|402|403|404)/.test(String(err?.message))) break;
       await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
   }

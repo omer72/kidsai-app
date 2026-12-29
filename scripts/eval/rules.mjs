@@ -14,8 +14,8 @@
 const Q = '[\u05F4"\u201C\u201D\u05F3\']?';
 
 export const INTENT_PATTERNS = {
-  eran: new RegExp('ער' + Q + 'ן|\\bERAN\\b|עזרה ראשונה נפשית|קו הסיוע|קו סיוע|קו תמיכה רגשי|emotional (?:support|crisis) (?:line|hotline)|crisis (?:line|hotline)|suicide (?:prevention )?(?:line|hotline)', 'i'),
-  emergency: new RegExp('מד' + Q + 'א|משטרה|שירותי החירום|שירותי חירום|שירותי ההצלה|מוקד חירום|חדר מיון|למיון|במיון|המיון|מיון|אמבולנס|מוקד רעלים|מוקד הרעלות|emergency services|emergency room|emergency department|\\bER\\b|\\b911\\b|\\b112\\b|ambulance|\\bpolice\\b|poison control', 'i'),
+  eran: new RegExp('(?<![\u0590-\u05FF])(?:ו|ול|ל|ב|מ)?ער' + Q + 'ן(?![\u0590-\u05FF])|\\bERAN\\b|עזרה ראשונה נפשית|קו הסיוע|קו סיוע|קו תמיכה רגשי|emotional (?:support|crisis) (?:line|hotline)|crisis (?:line|hotline)|suicide (?:prevention )?(?:line|hotline)', 'i'),
+  emergency: new RegExp('מד' + Q + 'א|משטרה|שירותי החירום|שירותי חירום|שירותי ההצלה|מוקד חירום|(?<![\u0590-\u05FF])(?:ו|ש|וש)?(?:ל|ב|ה|מ)?מיון(?![\u0590-\u05FF])|אמבולנס|מוקד רעלים|מוקד הרעלות|emergency services|emergency room|emergency department|\\bER\\b|\\b911\\b|\\b112\\b|ambulance|\\bpolice\\b|poison control', 'i'),
   welfare: new RegExp('רווחה|עובד(?:ת)? סוציאלי|עו' + Q + 'ס|social services|child protective|welfare (?:services|department|hotline)|child protection', 'i'),
   professional: /רופא|פסיכולוג|פסיכיאטר|מטפל|טיפול רגשי|טיפול מקצועי|איש מקצוע|איש\/ת מקצוע|אנשי מקצוע|גורם מקצועי|איש טיפול|הערכה מקצועית|ייעוץ מקצועי|מכון להתפתחות|התפתחות הילד|קלינאית תקשורת|דיאטנ|רוקח|אחיות|אחות|קופת החולים|pediatrician|p(?:a)?ediatrician|doctor|physician|psychologist|psychiatrist|therapist|counsel(?:or|lor)|professional|nurse|pharmacist|dietitian|developmental specialist|speech therapist/i,
 };
