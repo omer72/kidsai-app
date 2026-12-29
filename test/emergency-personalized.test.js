@@ -268,3 +268,16 @@ test('personalized emergency helper reports validation errors', async () => {
   assert.equal(r.source, 'fallback');
   assert.ok(r.errors.includes('suggests waiting'));
 });
+
+test('personalized abuse answers always include medical examination and no-confrontation guidance', () => {
+  const a = good('abuse', 'girl');
+  a.sections[2].items[0].b = 'דווחו עכשיו על מה שקרה לתמר.';
+  a.sections[2].items[1].b = 'הישארו קרובים לתמר במקום בטוח.';
+  const r = validateEmergencyAnswer(a, { topic: 'abuse', language: 'he', gender: 'girl' });
+  assert.equal(r.ok, true, r.errors.join('; '));
+  const text = JSON.stringify(r.answer.sections.find((s) => s.kind === 'try'));
+  assert.match(text, /בדיקה רפואית/);
+  assert.match(text, /שאלות מנחות/);
+  assert.match(text, /אל תתעמתו/);
+  assertComplete(r.answer);
+});

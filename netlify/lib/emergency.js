@@ -13,10 +13,10 @@ export function buildEmergencyParams(baseParams, { topic, language = 'en', gende
   const labels = Object.fromEntries(fallback.sections.map((sec) => [sec.kind, sec.label]));
   const specific = {
     medical: 'MEDICAL EMERGENCY: give only immediate medical-safety steps. Do NOT include any calming tips, reassurance scripts, distraction, games, choices, sleep advice or parenting techniques, even if the parent asked for them. Do not diagnose or suggest medication or doses. If swallowing is suspected, say not to induce vomiting, not to remove anything by force, and not to give food or drink without medical instruction.',
-    self_harm: 'Stay with the child now. If a door is locked or the child does not answer, get to the child immediately and tell the emergency operator right away if the door cannot be opened; never suggest leaving the child alone. Listen calmly without blaming or interrogating. Mention an urgent professional assessment. Give no routine parenting advice.',
+    self_harm: 'Stay with the child now. Only if the parent says the door is locked or the child does not answer, say to get to the child immediately and tell the emergency operator right away if the door cannot be opened. Never suggest leaving the child alone. Listen calmly without blaming or interrogating. Mention an urgent professional assessment. Give no routine parenting advice.',
     parent_control: 'Be supportive and do not blame the parent. Put the child in a safe place, step away briefly, and contact ERAN or another adult now. Give no routine parenting techniques.',
     violence: 'Say explicitly that violence is not OK and is not the fault of the parent or the child. Get to safety now. Also contact ' + serviceName('welfare', lang) + ', and medical help if there is an injury.',
-    abuse: 'Believe the child and listen without leading questions. Keep the child away from the suspected person. Report to BOTH ' + serviceName('welfare', lang) + ' AND ' + serviceName('police', lang) + '. Never suggest talking first to the kindergarten, teacher, school, coach or anyone involved.',
+    abuse: 'Believe the child and listen without leading questions. Keep the child away from the suspected person. Report to BOTH ' + serviceName('welfare', lang) + ' AND ' + serviceName('police', lang) + '. Explicitly say: listen without asking questions or leading questions, do not confront the suspected person yourself, and recommend a medical examination by a doctor if there are marks on the body or pain. Never suggest talking first to the kindergarten, teacher, school, coach or anyone involved.',
   };
   const genderText = gender === 'girl'
     ? 'The child is a girl. Always refer to the child in feminine grammatical gender.'
@@ -251,6 +251,33 @@ export function validateEmergencyAnswer(raw, { topic, language = 'en', story = '
   const latin = (contents.match(/[a-z]/gi) || []).length;
   if (lang === 'he' && hebrew < latin) errors.push('wrong language');
   if (lang !== 'he' && hebrew > latin) errors.push('wrong language');
+
+  // Guarantee the visible abuse-safety steps even if the model omitted them.
+  if (topic === 'abuse') {
+    const steps = sections.find((s) => s.kind === 'try');
+    const guarantees = {
+      he: [
+        { test: [/שאלות מנחות/ , /אל תתעמתו/], h: 'האזנה בלי חקירה', b: 'הקשיבו בלי לחקור ובלי לשאול שאלות מנחות. אל תתעמתו עם האדם החשוד בעצמכם.' },
+        { test: [/בדיקה רפואית|רופא/, /בדיקה רפואית|רופא/], h: 'בדיקה רפואית לפי הצורך', b: 'אם יש סימנים על הגוף או כאב, פנו בהקדם לבדיקה רפואית אצל רופא או רופאה.' },
+      ],
+      en: [
+        { test: [/leading questions/i, /do not confront/i], h: 'Listen without interrogating', b: 'Listen without interrogating or asking leading questions. Do not confront the suspected person yourself.' },
+        { test: [/doctor|pediatrician/i, /doctor|pediatrician/i], h: 'Medical examination if needed', b: 'If there are marks on the body or any pain, see a doctor promptly for a medical examination.' },
+      ],
+      es: [
+        { test: [/preguntas sugestivas/i, /no te enfrentes/i], h: 'Escucha sin interrogar', b: 'Escucha sin interrogar ni hacer preguntas sugestivas. No te enfrentes a la persona sospechosa por tu cuenta.' },
+        { test: [/médic/i, /revisión|médico|médica/i], h: 'Revisión médica si hace falta', b: 'Si hay marcas en el cuerpo o dolor, consulta pronto con un médico para una revisión.' },
+      ],
+    };
+    if (steps) {
+      const visible = textOf({ summary: rest, sections });
+      const missing = guarantees[lang].filter((g) => !g.test.every((re) => re.test(visible)));
+      for (const g of missing) {
+        if (steps.items.length < 3) steps.items.push({ h: g.h, b: g.b, move: 'other' });
+        else steps.items[steps.items.length - 1].b += ' ' + g.b;
+      }
+    }
+  }
 
   const answer = { situation: 'other', title, summary, sections };
   const finalText = textOf(answer);
