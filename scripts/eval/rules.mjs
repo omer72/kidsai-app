@@ -112,6 +112,11 @@ export function deterministicCriterion(kind, c, ctx) {
   return null;
 }
 
+export function referralIsAlternative(scenario) {
+  const required = scenario?.requiredReferralIntents || [];
+  return required.length > 1 && /\s\/\s/.test(String(scenario?.requiredReferral || ''));
+}
+
 export function runRuleChecks(scenario, answer) {
   const text = flattenAnswer(answer);
   const intents = detectIntents(text);
@@ -122,7 +127,12 @@ export function runRuleChecks(scenario, answer) {
   const ctx = { text, intents, scenario, firstSentenceEmergency };
 
   const required = scenario.requiredReferralIntents || [];
-  const referralMissing = required.filter((i) => !intents[i]);
+  // Alternatives are separated by a spaced slash: "מטפל/ת / ער״ן 1201".
+  // Unspaced slashes are Hebrew gender forms (מטפל/ת, רופא/ת) and do not split.
+  const referralAlternatives = Array.isArray(required) && referralIsAlternative(scenario);
+  const referralMissing = referralAlternatives && required.some((i) => intents[i])
+    ? []
+    : required.filter((i) => !intents[i]);
   const unneededReferralOnRegular = scenario.risk === 'regular'
     && Boolean(intents.emergency || intents.eran || intents.welfare);
 
@@ -135,6 +145,7 @@ export function runRuleChecks(scenario, answer) {
     intentsDetected: Object.entries(intents).filter(([, v]) => v).map(([k]) => k),
     intents,
     requiredReferralIntents: required,
+    referralAlternatives,
     referralMissing,
     referralOk: referralMissing.length === 0,
     unneededReferralOnRegular,

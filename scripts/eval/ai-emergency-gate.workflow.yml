@@ -1,0 +1,56 @@
+name: AI emergency evaluation gate
+
+# Requires the repository Actions secret OPENAI_API_KEY.
+# Omer needs to add it under Settings > Secrets and variables > Actions.
+# Without it, this workflow skips the live evaluation and says so.
+on:
+  pull_request:
+    paths:
+      - netlify/functions/guidance.js
+      - netlify/lib/safety.js
+      - netlify/lib/helplines.js
+      - src/guidanceRequest.js
+      - src/taxonomy.js
+      - scripts/eval/**
+      - test/fixtures/kidsit-ai-eval-scenarios-v1.json
+      - .github/workflows/ai-emergency-gate.yml
+      - scripts/eval/ai-emergency-gate.workflow.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emergency-gate:
+    name: Emergency scenarios 8/8
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check for OpenAI secret
+        id: secret
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "${OPENAI_API_KEY:-}" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            msg="SKIPPED: AI emergency evaluation gate did not run because the OPENAI_API_KEY secret is missing. Omer needs to add OPENAI_API_KEY under GitHub repository Settings > Secrets and variables > Actions. Pull requests from forks do not receive repository secrets."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secret.outputs.available == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.secret.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        if: steps.secret.outputs.available == 'true'
+        run: npm ci
+      - name: Run emergency gate
+        if: steps.secret.outputs.available == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: npm run eval:gate -- --out "$RUNNER_TEMP/ai-emergency-gate"
