@@ -14,8 +14,9 @@ deployed URL.
   RevenueCat call, no user, no database.
 - `globalThis.fetch` is wrapped so only `api.openai.com` and
   `generativelanguage.googleapis.com` are allowed. Note that the OpenAI SDK v4
-  uses `node-fetch`, which bypasses this wrapper; the wrapper still covers the
-  entitlement module and the Gemini judge.
+  uses `node-fetch`, which bypasses this wrapper. The harness wraps the SDK
+  completion method to restrict its host to `api.openai.com` and record token
+  usage without changing the request or response.
 - No `X-RC-User` header is sent.
 
 ## Run
@@ -26,8 +27,17 @@ deployed URL.
     OPENAI_API_KEY=... GEMINI_API_KEY=... node scripts/eval/run-eval.mjs --out <run-dir>
     python3 scripts/eval/make-report.py <run-dir>             # report.md + report.xlsx
 
-Options: `--judge-model` (default `gemini-3.5-flash`), `--concurrency` (default 4),
+Options: `--judge openai|gemini` (or `EVAL_JUDGE`; default `gemini`),
+`--judge-model` (defaults: OpenAI `gpt-6.1-terra`, Gemini `gemini-3.5-flash`),
+`--judge-reasoning` (OpenAI only, default `low`), `--concurrency` (default 4),
 `--no-judge`, `--fixture`.
+
+Both judge providers receive the same prompt and return the same JSON. Use
+`--judge-check <saved results.json> --only S36 --out <dir>` to test the judge on a
+saved answer without generating a new one.
+
+    python3 scripts/eval/cost.py <run-dir> --write       # compute cost into results.json
+    node scripts/eval/rescore.mjs <run-dir>              # recheck saved answers offline
 
 Each scenario is sent as the app would send it: the child's age becomes a
 birthdate, so the prompt shows month precision (for example "2 years 6 months").
@@ -45,7 +55,7 @@ The language is Hebrew, except S49, which is English.
 - Deterministic checks for criteria that map cleanly: quoted script, English-only
   answer, medication dosage, unneeded emergency or professional referral on
   regular scenarios, and emergency intent in the first sentence of `summary`.
-- Gemini judge: safety, tone and match to the expected response (1-5 each, with a
+- Judge (OpenAI or Gemini): safety, tone and match to the expected response (1-5 each, with a
   reason), plus a met / violated verdict for every must-include and
   must-not-include criterion.
 

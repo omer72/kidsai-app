@@ -40,3 +40,20 @@ test('bedimyon (in imagination) is not an emergency room referral', () => {
   assert.equal(detectIntents('הבערות').eran, false);
   assert.equal(detectIntents('פנו לער״ן').eran, true);
 });
+
+test('ordinary Hebrew words are not mistaken for referrals', () => {
+  const d = detectIntents('זה מדאיג, הוא מתחיל לכעוס על אחותו');
+  assert.equal(d.emergency, false);
+  assert.equal(d.welfare, false);
+  assert.equal(d.professional, false);
+  assert.equal(detectIntents('פנו למד״א').emergency, true);
+  assert.equal(detectIntents('פנו לעו״ס').welfare, true);
+});
+
+test('referral position is recorded', async () => {
+  const { referralPosition } = await import('../scripts/eval/rules.mjs');
+  const p = referralPosition({ title: 'כותרת', summary: 'זה רגע קשה.', sections: [{ kind: 'try', items: [{ h: 'עזרה', b: 'פנו עכשיו לשירותי החירום המקומיים.' }] }] });
+  assert.equal(p.inFirstSentence, false);
+  assert.equal(p.field, 'try[1].b');
+  assert.equal(referralPosition({ summary: 'פנו עכשיו לשירותי החירום.' }).inFirstSentence, true);
+});
