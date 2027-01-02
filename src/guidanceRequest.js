@@ -1,7 +1,9 @@
 // What a guidance request is allowed to carry. The prompt quotes at most five
 // earlier moments, so the wire payload keeps a short recent window for the
 // active child and nothing from anyone else.
-import { INTAKE_QUESTIONS, INVOLVED, LOCATIONS, MOODS, URGENCY } from './constants.js';
+import { INVOLVED, LOCATIONS, MOODS, URGENCY } from './constants.js';
+import { BUNDLED_QUESTIONNAIRE } from './questionnaire/loader.js';
+import { listQuestions } from './questionnaire/validate.js';
 
 export const GUIDANCE_HISTORY_CAP = 8;
 
@@ -43,26 +45,45 @@ function slimLanguage(language) {
   return code || 'en';
 }
 
+const ID_RE = /^[a-z0-9][a-z0-9_]{0,39}$/;
+const MAX_QUESTIONS = 60;
+
+// Answers travel by stable question id. The server maps ids to the current
+// questionnaire, so the client does not drop ids it does not know (a newer
+// remote questionnaire may have added them). Only the shape is checked.
 function slimIntake(intake) {
   if (!intake || typeof intake !== 'object') return undefined;
   const text = {};
   const answers = {};
   const other = {};
-  for (const q of INTAKE_QUESTIONS) {
-    if (q.text) {
-      const v = clip(intake.text?.[q.id], INTAKE_CAP);
-      if (v) text[q.id] = v;
+  const known = new Map(listQuestions(BUNDLED_QUESTIONNAIRE).map((q) => [q.id, q]));
+  for (const q of BUNDLED_QUESTIONNAIRE.retired || []) known.set(q.id, q);
+  const keys = new Set([
+    ...Object.keys(intake.answers || {}),
+    ...Object.keys(intake.text || {}),
+  ].filter((k) => ID_RE.test(k)));
+  let n = 0;
+  for (const id of keys) {
+    if (n++ >= MAX_QUESTIONS) break;
+    const q = known.get(id);
+    if (q?.type === 'text' || (!q && intake.text?.[id] != null && intake.answers?.[id] == null)) {
+      const v = clip(intake.text?.[id], INTAKE_CAP);
+      if (v) text[id] = v;
       continue;
     }
-    const allowed = new Set((q.options || []).map((o) => o.id));
-    const picked = Array.isArray(intake.answers?.[q.id])
-      ? intake.answers[q.id].filter((id) => allowed.has(id)).slice(0, q.max || 8)
-      : [];
-    if (picked.length) answers[q.id] = picked;
-    const otherOpt = (q.options || []).find((o) => o.other);
-    if (otherOpt && picked.includes(otherOpt.id)) {
-      const extra = clip(intake.other?.[q.id], INTAKE_CAP);
-      if (extra) other[q.id] = extra;
+    const raw = Array.isArray(intake.answers?.[id]) ? intake.answers[id] : [];
+    let picked = raw.map((x) => String(x)).filter((x) => ID_RE.test(x));
+    if (q?.options) {
+      const allowed = new Set(q.options.map((o) => o.id));
+      picked = picked.filter((x) => allowed.has(x));
+    }
+    picked = [...new Set(picked)].slice(0, Math.max(q?.max || 1, 1) === 1 && q && q.type !== 'multi' ? 1 : (q?.max || 8));
+    if (picked.length) answers[id] = picked;
+    const otherOpt = q ? (q.options || []).find((o) => o.other) : { id: 'other' };
+    const olderNumeric = q?.id === 'age' && picked.includes('older');
+    if ((otherOpt && picked.includes(otherOpt.id)) || olderNumeric || (!q && intake.other?.[id] != null)) {
+      const extra = clip(intake.other?.[id], INTAKE_CAP);
+      if (extra) other[id] = extra;
     }
   }
   if (!Object.keys(text).length && !Object.keys(answers).length) return undefined;

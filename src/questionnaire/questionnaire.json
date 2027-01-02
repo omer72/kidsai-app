@@ -1,0 +1,613 @@
+{
+  "schema": "kidsit-questionnaire/1",
+  "version": 2,
+  "sections": [
+    {
+      "id": "child",
+      "layout": "steps",
+      "title": {
+        "he": "להכיר את הילד/ה",
+        "en": "Get to know your child",
+        "es": "Conoce a tu hijo/a"
+      },
+      "questions": [
+        {
+          "id": "age",
+          "type": "single",
+          "required": true,
+          "max": 1,
+          "since": 1,
+          "title": {
+            "he": "בן/בת כמה {{name}}?",
+            "en": "How old is {{name}}?",
+            "es": "¿Cuántos años tiene {{name}}?"
+          },
+          "otherPlaceholder": {
+            "he": "גיל",
+            "en": "Age",
+            "es": "Edad"
+          },
+          "guidanceLabel": "age the parent gave",
+          "options": [
+            {
+              "id": "under1",
+              "text": {
+                "he": "פחות משנה",
+                "en": "Under 1",
+                "es": "Menos de 1"
+              },
+              "guidance": "under 1 year old"
+            },
+            {
+              "id": "1",
+              "text": {
+                "he": "1",
+                "en": "1",
+                "es": "1"
+              },
+              "guidance": "1 years old"
+            },
+            {
+              "id": "2",
+              "text": {
+                "he": "2",
+                "en": "2",
+                "es": "2"
+              },
+              "guidance": "2 years old"
+            },
+            {
+              "id": "3",
+              "text": {
+                "he": "3",
+                "en": "3",
+                "es": "3"
+              },
+              "guidance": "3 years old"
+            },
+            {
+              "id": "4",
+              "text": {
+                "he": "4",
+                "en": "4",
+                "es": "4"
+              },
+              "guidance": "4 years old"
+            },
+            {
+              "id": "5",
+              "text": {
+                "he": "5",
+                "en": "5",
+                "es": "5"
+              },
+              "guidance": "5 years old"
+            },
+            {
+              "id": "6",
+              "text": {
+                "he": "6",
+                "en": "6",
+                "es": "6"
+              },
+              "guidance": "6 years old"
+            },
+            {
+              "id": "7",
+              "text": {
+                "he": "7",
+                "en": "7",
+                "es": "7"
+              },
+              "guidance": "7 years old"
+            },
+            {
+              "id": "8",
+              "text": {
+                "he": "8",
+                "en": "8",
+                "es": "8"
+              },
+              "guidance": "8 years old"
+            },
+            {
+              "id": "9",
+              "text": {
+                "he": "9",
+                "en": "9",
+                "es": "9"
+              },
+              "guidance": "9 years old"
+            },
+            {
+              "id": "10",
+              "text": {
+                "he": "10",
+                "en": "10",
+                "es": "10"
+              },
+              "guidance": "10 years old"
+            },
+            {
+              "id": "11",
+              "text": {
+                "he": "11",
+                "en": "11",
+                "es": "11"
+              },
+              "guidance": "11 years old"
+            },
+            {
+              "id": "12",
+              "text": {
+                "he": "12",
+                "en": "12",
+                "es": "12"
+              },
+              "guidance": "12 years old"
+            },
+            {
+              "id": "older",
+              "text": {
+                "he": "13 ומעלה",
+                "en": "13 or older",
+                "es": "13 o más"
+              },
+              "guidance": "older",
+              "other": true,
+              "numeric": true
+            }
+          ]
+        },
+        {
+          "id": "focus",
+          "type": "multi",
+          "required": true,
+          "max": 2,
+          "since": 1,
+          "title": {
+            "he": "מה הכי היית רוצה לשפר עכשיו?",
+            "en": "What would you most like to improve right now?",
+            "es": "¿Qué te gustaría mejorar ahora mismo?"
+          },
+          "otherPlaceholder": {
+            "he": "ספרו לנו במילים ספורות",
+            "en": "Tell us in a few words",
+            "es": "Cuéntanoslo en pocas palabras"
+          },
+          "guidanceLabel": "what the parent most wants to improve right now",
+          "options": [
+            {
+              "id": "boundaries",
+              "text": {
+                "he": "גבולות ושיתוף פעולה",
+                "en": "Boundaries and cooperation",
+                "es": "Límites y cooperación"
+              },
+              "guidance": "boundaries and cooperation"
+            },
+            {
+              "id": "tantrums",
+              "text": {
+                "he": "התקפי זעם וכעס",
+                "en": "Tantrums and anger",
+                "es": "Rabietas y enfado"
+              },
+              "guidance": "tantrums and anger"
+            },
+            {
+              "id": "attention",
+              "text": {
+                "he": "קשב ולמידה",
+                "en": "Attention and learning",
+                "es": "Atención y aprendizaje"
+              },
+              "guidance": "attention and learning"
+            },
+            {
+              "id": "anxiety",
+              "text": {
+                "he": "חרדה או ביטחון עצמי",
+                "en": "Anxiety or self-confidence",
+                "es": "Ansiedad o confianza en sí mismo"
+              },
+              "guidance": "anxiety or self-confidence"
+            },
+            {
+              "id": "friendships",
+              "text": {
+                "he": "חברויות",
+                "en": "Friendships",
+                "es": "Amistades"
+              },
+              "guidance": "friendships"
+            },
+            {
+              "id": "sleep",
+              "text": {
+                "he": "שינה",
+                "en": "Sleep",
+                "es": "Sueño"
+              },
+              "guidance": "sleep"
+            },
+            {
+              "id": "siblings",
+              "text": {
+                "he": "יחסים בין אחים",
+                "en": "Sibling relationships",
+                "es": "Relación entre hermanos"
+              },
+              "guidance": "sibling relationships"
+            },
+            {
+              "id": "other",
+              "text": {
+                "he": "אחר",
+                "en": "Other",
+                "es": "Otro"
+              },
+              "guidance": "something else",
+              "other": true
+            }
+          ]
+        },
+        {
+          "id": "frustration",
+          "type": "scale",
+          "required": true,
+          "since": 2,
+          "title": {
+            "he": "עד כמה קשה ל{{name}} להתמודד עם תסכול?",
+            "en": "How hard is it for {{name}} to cope with frustration?",
+            "es": "¿Qué tan difícil le resulta a {{name}} manejar la frustración?"
+          },
+          "guidanceLabel": "how hard it is for the child to cope with frustration",
+          "scale": {
+            "min": 1,
+            "max": 5,
+            "minLabel": {
+              "he": "כלל לא קשה",
+              "en": "Not hard at all",
+              "es": "Nada difícil"
+            },
+            "maxLabel": {
+              "he": "קשה מאוד",
+              "en": "Very hard",
+              "es": "Muy difícil"
+            }
+          }
+        },
+        {
+          "id": "challenges",
+          "type": "multi",
+          "required": true,
+          "max": 2,
+          "since": 1,
+          "title": {
+            "he": "מתי הרגעים הקשים מופיעים הכי הרבה?",
+            "en": "When do challenges come up most often?",
+            "es": "¿Cuándo surgen más los momentos difíciles?"
+          },
+          "otherPlaceholder": {
+            "he": "ספרו לנו במילים ספורות",
+            "en": "Tell us in a few words",
+            "es": "Cuéntanoslo en pocas palabras"
+          },
+          "guidanceLabel": "when challenges come up most often",
+          "options": [
+            {
+              "id": "mornings",
+              "text": {
+                "he": "בקרים",
+                "en": "Mornings",
+                "es": "Por las mañanas"
+              },
+              "guidance": "mornings",
+              "since": 2
+            },
+            {
+              "id": "transitions",
+              "text": {
+                "he": "מעברים ויציאה מהבית",
+                "en": "Transitions and leaving home",
+                "es": "Transiciones y salir de casa"
+              },
+              "guidance": "transitions and leaving home"
+            },
+            {
+              "id": "limits",
+              "text": {
+                "he": "בקשות והצבת גבולות",
+                "en": "Requests or setting limits",
+                "es": "Peticiones o poner límites"
+              },
+              "guidance": "requests and setting limits"
+            },
+            {
+              "id": "screens",
+              "text": {
+                "he": "זמן מסך",
+                "en": "Screen time",
+                "es": "Tiempo de pantalla"
+              },
+              "guidance": "screen time"
+            },
+            {
+              "id": "homework",
+              "text": {
+                "he": "שיעורי בית ומטלות",
+                "en": "Homework or responsibilities",
+                "es": "Deberes o responsabilidades"
+              },
+              "guidance": "homework or responsibilities"
+            },
+            {
+              "id": "social",
+              "text": {
+                "he": "מצבים חברתיים",
+                "en": "Social situations",
+                "es": "Situaciones sociales"
+              },
+              "guidance": "social situations"
+            },
+            {
+              "id": "bedtime",
+              "text": {
+                "he": "ערבים ושעת השינה",
+                "en": "Evenings and bedtime",
+                "es": "Tardes y hora de dormir"
+              },
+              "guidance": "evenings and bedtime"
+            },
+            {
+              "id": "other",
+              "text": {
+                "he": "אחר",
+                "en": "Other",
+                "es": "Otro"
+              },
+              "guidance": "another time",
+              "other": true
+            }
+          ]
+        },
+        {
+          "id": "independence",
+          "type": "scale",
+          "required": false,
+          "since": 2,
+          "title": {
+            "he": "עד כמה {{name}} עצמאי/ת בביצוע משימות יומיומיות המתאימות לגילו/ה?",
+            "en": "How independently does {{name}} handle everyday tasks that fit their age?",
+            "es": "¿Qué tan independiente es {{name}} al hacer las tareas diarias adecuadas para su edad?"
+          },
+          "guidanceLabel": "how independently the child handles everyday tasks that fit their age",
+          "scale": {
+            "min": 1,
+            "max": 5,
+            "minLabel": {
+              "he": "זקוק/ה לעזרה רבה",
+              "en": "Needs a lot of help",
+              "es": "Necesita mucha ayuda"
+            },
+            "maxLabel": {
+              "he": "עצמאי/ת לגמרי",
+              "en": "Fully independent",
+              "es": "Totalmente independiente"
+            }
+          }
+        },
+        {
+          "id": "calms",
+          "type": "text",
+          "required": false,
+          "since": 1,
+          "title": {
+            "he": "מה עוזר לילד/ה להירגע או לשתף פעולה?",
+            "en": "What helps your child calm down or cooperate?",
+            "es": "¿Qué le ayuda a calmarse o a cooperar?"
+          },
+          "placeholder": {
+            "he": "חיבוק, כמה דקות בשקט, קצת הומור…",
+            "en": "A hug, a few quiet minutes, a bit of humor…",
+            "es": "Un abrazo, unos minutos de calma, algo de humor…"
+          },
+          "guidanceLabel": "what helps this child calm down or cooperate"
+        },
+        {
+          "id": "strengths",
+          "type": "multi",
+          "required": false,
+          "max": 3,
+          "since": 1,
+          "title": {
+            "he": "מהן החוזקות המרכזיות?",
+            "en": "What are your child's main strengths?",
+            "es": "¿Cuáles son sus principales fortalezas?"
+          },
+          "otherPlaceholder": {
+            "he": "ספרו לנו במילים ספורות",
+            "en": "Tell us in a few words",
+            "es": "Cuéntanoslo en pocas palabras"
+          },
+          "guidanceLabel": "the child's strengths",
+          "options": [
+            {
+              "id": "creative",
+              "text": {
+                "he": "יצירתי/ת",
+                "en": "Creative",
+                "es": "Creativo"
+              },
+              "guidance": "creative"
+            },
+            {
+              "id": "considerate",
+              "text": {
+                "he": "רגיש/ה ומתחשב/ת",
+                "en": "Sensitive and considerate",
+                "es": "Sensible y considerado"
+              },
+              "guidance": "sensitive and considerate"
+            },
+            {
+              "id": "curious",
+              "text": {
+                "he": "סקרן/ית",
+                "en": "Curious",
+                "es": "Curioso"
+              },
+              "guidance": "curious"
+            },
+            {
+              "id": "social",
+              "text": {
+                "he": "חברותי/ת",
+                "en": "Social",
+                "es": "Sociable"
+              },
+              "guidance": "social"
+            },
+            {
+              "id": "independent",
+              "text": {
+                "he": "עצמאי/ת",
+                "en": "Independent",
+                "es": "Independiente"
+              },
+              "guidance": "independent"
+            },
+            {
+              "id": "persistent",
+              "text": {
+                "he": "מתמיד/ה",
+                "en": "Persistent",
+                "es": "Persistente"
+              },
+              "guidance": "persistent"
+            },
+            {
+              "id": "funny",
+              "text": {
+                "he": "חוש הומור",
+                "en": "Good sense of humor",
+                "es": "Buen sentido del humor"
+              },
+              "guidance": "a good sense of humor"
+            },
+            {
+              "id": "other",
+              "text": {
+                "he": "אחר",
+                "en": "Other",
+                "es": "Otra"
+              },
+              "guidance": "another strength",
+              "other": true
+            }
+          ]
+        },
+        {
+          "id": "notes",
+          "type": "text",
+          "required": false,
+          "since": 1,
+          "title": {
+            "he": "יש עוד משהו שכדאי שנדע?",
+            "en": "Anything else you'd like us to know?",
+            "es": "¿Algo más que quieras contarnos?"
+          },
+          "placeholder": {
+            "he": "כל דבר שיעזור לנו להבין את המשפחה שלכם",
+            "en": "Anything that helps us understand your family",
+            "es": "Lo que nos ayude a entender a tu familia"
+          },
+          "guidanceLabel": "anything else the parent wanted us to know"
+        }
+      ]
+    },
+    {
+      "id": "parenting",
+      "layout": "group",
+      "optional": true,
+      "since": 2,
+      "title": {
+        "he": "ההורות שלי במפגש עם הילד",
+        "en": "My parenting with my child",
+        "es": "Mi manera de criar a mi hijo/a"
+      },
+      "instruction": {
+        "he": "דרגו עד כמה כל אחד מההיגדים מתאר אתכם כהורים",
+        "en": "Rate how well each statement describes you as a parent",
+        "es": "Indica qué tanto te describe cada afirmación como padre o madre"
+      },
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "minLabel": {
+          "he": "כלל לא נכון לגביי",
+          "en": "Not true for me at all",
+          "es": "Nada cierto en mi caso"
+        },
+        "maxLabel": {
+          "he": "נכון מאוד לגביי",
+          "en": "Very true for me",
+          "es": "Muy cierto en mi caso"
+        }
+      },
+      "questions": [
+        {
+          "id": "parent_stay_calm",
+          "type": "scale",
+          "required": false,
+          "since": 2,
+          "title": {
+            "he": "כשהילד שלי מעצבן אותי או לא משתף פעולה, אני מצליח/ה לשמור על קור רוח, לעצור ולבחור איך להגיב, בלי לכעוס ולהגיב בעוצמה.",
+            "en": "When my child annoys me or doesn't cooperate, I manage to stay calm, pause, and choose how to respond, without getting angry and reacting intensely.",
+            "es": "Cuando mi hijo/a me irrita o no coopera, logro mantener la calma, detenerme y elegir cómo responder, sin enfadarme ni reaccionar con intensidad."
+          },
+          "guidanceLabel": "parent says they can stay calm, pause and choose how to respond when the child is annoying or uncooperative, without getting angry and reacting intensely"
+        },
+        {
+          "id": "parent_child_perspective",
+          "type": "scale",
+          "required": false,
+          "since": 2,
+          "title": {
+            "he": "אני מצליח/ה לראות את הדברים גם מנקודת המבט של הילד, אפילו כשאני לא מסכים/ה איתו.",
+            "en": "I can see things from my child's point of view too, even when I don't agree with them.",
+            "es": "Logro ver las cosas también desde el punto de vista de mi hijo/a, incluso cuando no estoy de acuerdo."
+          },
+          "guidanceLabel": "parent says they can see things from the child's point of view, even when they disagree"
+        }
+      ]
+    }
+  ],
+  "retired": [
+    {
+      "id": "emotions",
+      "type": "single",
+      "max": 1,
+      "guidanceLabel": "how the child usually manages emotions (earlier questionnaire)",
+      "options": [
+        {
+          "id": "calm",
+          "guidance": "usually calm"
+        },
+        {
+          "id": "sensitive",
+          "guidance": "sensitive"
+        },
+        {
+          "id": "hardtocalm",
+          "guidance": "finds it hard to calm down"
+        },
+        {
+          "id": "depends",
+          "guidance": "depends on the situation"
+        }
+      ]
+    }
+  ]
+}

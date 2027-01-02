@@ -1,5 +1,7 @@
 import OpenAI from 'openai';
-import { LOCATIONS, MOODS, INVOLVED, URGENCY, INTAKE_QUESTIONS } from '../../src/constants.js';
+import { LOCATIONS, MOODS, INVOLVED, URGENCY } from '../../src/constants.js';
+import { listQuestions, scaleFor } from '../../src/questionnaire/validate.js';
+import { currentQuestionnaire, loadQuestionnaire } from '../lib/questionnaire.js';
 import { buildGuidanceRequest, recentGuidanceHistory } from '../../src/guidanceRequest.js';
 import { normalizeGuidance } from '../../src/taxonomy.js';
 import { checkAccess, recordUse } from '../lib/entitlement.js';
@@ -199,43 +201,63 @@ function describeChild(kid) {
 }
 
 // The "Get to Know Your Child" intake the parent filled in on the kid profile.
-function describeIntake(kid) {
+// Answers are read by stable question id from the questionnaire (remote copy
+// when available, otherwise the bundled one), so wording changes in the JSON
+// never detach an answer. Retired questions are still described when answered.
+function describeIntake(kid, doc = currentQuestionnaire()) {
   const it = kid?.intake;
   if (!it) return '';
   const clip = (v) => String(v || '').trim().slice(0, 300);
-  const lines = [];
-  for (const q of INTAKE_QUESTIONS) {
-    if (q.text) {
+  const childLines = [];
+  const parentLines = [];
+  const describe = (q, section) => {
+    if (q.type === 'text') {
       const v = clip(it.text?.[q.id]);
-      if (v) lines.push(`  - ${INTAKE_LABELS[q.id]}: "${v}"`);
-      continue;
+      return v ? `"${v}"` : '';
     }
-    const picked = it.answers?.[q.id] || [];
-    const parts = picked.map((id) => {
-      const o = q.options.find((x) => x.id === id);
+    const picked = Array.isArray(it.answers?.[q.id]) ? it.answers[q.id] : [];
+    if (q.type === 'scale') {
+      const scale = scaleFor(q, section);
+      const v = Number(picked[0]);
+      if (!scale || !Number.isInteger(v) || v < scale.min || v > scale.max) return '';
+      const ends = [scale.minLabel?.en && `${scale.min} = ${scale.minLabel.en}`, scale.maxLabel?.en && `${scale.max} = ${scale.maxLabel.en}`].filter(Boolean);
+      return `${v} out of ${scale.max}${ends.length ? ` (${ends.join(', ')})` : ''}`;
+    }
+    return picked.map((id) => {
+      const o = (q.options || []).find((x) => x.id === id);
       if (!o) return null;
       const extra = o.other ? clip(it.other?.[q.id]) : '';
-      return extra ? `${o.label} (${extra})` : o.label;
-    }).filter(Boolean);
-    if (parts.length) lines.push(`  - ${INTAKE_LABELS[q.id]}: ${parts.join(', ')}`);
+      return extra ? `${o.guidance} (${extra})` : o.guidance;
+    }).filter(Boolean).join(', ');
+  };
+  for (const q of listQuestions(doc)) {
+    const value = describe(q, q.section);
+    if (!value) continue;
+    const line = `  - ${q.guidanceLabel}: ${value}`;
+    if (q.section?.layout === 'group') {
+      const statement = q.title?.en ? ` Statement: "${q.title.en}"` : '';
+      parentLines.push(`${line}${statement}`);
+    } else childLines.push(line);
   }
-  return lines.length ? ['What the parent told us about this child:', ...lines].join('\n') : '';
+  for (const q of doc.retired || []) {
+    const value = describe(q, null);
+    if (value) childLines.push(`  - ${q.guidanceLabel}: ${value}`);
+  }
+  const out = [];
+  if (childLines.length) out.push('What the parent told us about this child:', ...childLines);
+  if (parentLines.length) {
+    out.push(
+      'How the parent rated their own parenting in the questionnaire (self-report, 1 to 5). Use it only to pitch the tone and the size of the steps: when a rating is low, favor small, concrete steps and acknowledge how hard the moment is for the parent, without judging, labeling, or diagnosing the parent:',
+      ...parentLines,
+    );
+  }
+  return out.join('\n');
 }
 
-const INTAKE_LABELS = {
-  age: 'age the parent gave',
-  focus: 'what the parent most wants to improve right now',
-  emotions: 'how the child usually manages emotions',
-  challenges: 'when challenges come up most often',
-  calms: 'what helps this child calm down or cooperate',
-  strengths: 'the child\'s strengths',
-  notes: 'anything else the parent wanted us to know',
-};
-
-function describeProfile(kid) {
+function describeProfile(kid, questionnaire = currentQuestionnaire()) {
   const lines = [
     describeChild(kid),
-    describeIntake(kid),
+    describeIntake(kid, questionnaire),
     kid?.newSibling ? 'A new baby joined the family in recent months.' : '',
     kid?.notes?.trim() ? `How the parent describes this child: """${kid.notes.trim().slice(0, 800)}"""` : '',
   ].filter(Boolean);
@@ -357,14 +379,14 @@ export function buildSystemPrompt(language) {
   ].join('\n');
 }
 
-function buildUserPrompt({ story, ctx, kid, history }) {
+function buildUserPrompt({ story, ctx, kid, history }, questionnaire = currentQuestionnaire()) {
   const loc = labelFor(LOCATIONS, ctx?.location);
   const mood = labelFor(MOODS, ctx?.mood);
   const involved = labelFor(INVOLVED, ctx?.involved);
   const urgency = labelFor(URGENCY, ctx?.urgency);
   const ownHistory = recentGuidanceHistory(history, kid?.id);
   return [
-    describeProfile(kid),
+    describeProfile(kid, questionnaire),
     `Location: ${loc || 'unspecified'}. Parent's mood right now: ${mood || 'unspecified'}. Who else was there: ${involved || 'unspecified'}. Urgency: ${urgency || 'low'}.`,
     summarizePastMoments(ownHistory, kid?.id, story),
     '',
@@ -400,7 +422,7 @@ function buildUserPrompt({ story, ctx, kid, history }) {
 
 // Drops every other child's history, name, and profile before the prompt is
 // built, including when an older client still posts them.
-export function prepareGuidance(body) {
+export function prepareGuidance(body, questionnaire = currentQuestionnaire()) {
   const scoped = buildGuidanceRequest({
     story: body?.story,
     ctx: body?.ctx,
@@ -408,7 +430,7 @@ export function prepareGuidance(body) {
     history: body?.history,
     language: body?.language,
   });
-  return { language: scoped.language, userPrompt: buildUserPrompt(scoped) };
+  return { language: scoped.language, userPrompt: buildUserPrompt(scoped, questionnaire) };
 }
 
 export function guidancePromptFromBody(body) {
@@ -451,7 +473,9 @@ export default async function handler(req) {
   try {
     const body = await req.json();
     const client = new OpenAI({ apiKey: key });
-    const prepared = prepareGuidance(body);
+    // Picks up questionnaire changes published to Vercel Blob; falls back to the bundled copy.
+    const questionnaire = await loadQuestionnaire();
+    const prepared = prepareGuidance(body, questionnaire);
     const language = prepared.language;
     const story = typeof body?.story === 'string' ? body.story.trim() : '';
     const risk = await classifyRisk(client, story);

@@ -5,6 +5,8 @@ import { Icon } from './Icons';
 import { Avatar, Card, PrimaryButton } from './primitives';
 import { kidAgeYears } from '../storage';
 import { KidIntake } from './KidIntake';
+import { useQuestionnaire } from '../questionnaire/useQuestionnaire';
+import { pendingNewQuestions } from '../questionnaire/answers.js';
 
 const COLORS = ['#2E5BFF', '#7C5BE8', '#4AAE8C', '#E5A64B', '#D94A5C', '#5B48D4'];
 
@@ -68,22 +70,6 @@ function KidFields({ form, setForm, autoFocus }) {
         style={inputStyle}
       />
       <div>
-        <div style={labelStyle}>{t('kids.birthdateLabel')}</div>
-        <input
-          type="date" value={form.birthdate}
-          max={new Date().toISOString().slice(0, 10)}
-          onChange={(e) => set({ birthdate: e.target.value })}
-          style={{
-            ...inputStyle,
-            // iOS date inputs keep an intrinsic width and overflow the card
-            // unless the native appearance is stripped and height pinned
-            WebkitAppearance: 'none', appearance: 'none',
-            display: 'block', minWidth: 0, maxWidth: '100%',
-            height: 45, textAlign: 'start',
-          }}
-        />
-      </div>
-      <div>
         <div style={labelStyle}>{t('kids.genderLabel')}</div>
         <div style={{ display: 'flex', gap: 8 }}>
           {['boy', 'girl'].map((g) => {
@@ -138,6 +124,8 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
   const [intakeId, setIntakeId] = useState(initialIntakeId);
+  const [intakeMode, setIntakeMode] = useState('full');
+  const questionnaire = useQuestionnaire();
 
   const canAddFree = entitled || kids.length === 0;
 
@@ -161,7 +149,7 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
     const kid = newKid(form, kids.length);
     setKids([...kids, kid]);
     setForm(EMPTY_FORM); setAdding(false);
-    setIntakeId(kid.id);
+    setIntakeMode('full'); setIntakeId(kid.id);
   };
 
   const startEdit = (k) => {
@@ -203,11 +191,14 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
       <KidIntake
         kidName={intakeKid.name}
         initial={intakeKid.intake}
+        mode={intakeMode}
         onSave={(intake) => setKids(kids.map((k) => (k.id === intakeId ? { ...k, intake, age: intakeAge(intake) ?? k.age } : k)))}
         onCancel={() => { setIntakeId(null); onIntakeClose?.(); }}
       />
     );
   }
+
+  const updateKids = (entitled ? kids : kids.slice(0, 1)).filter((k) => pendingNewQuestions(questionnaire, k.intake).length > 0);
 
   return (
     <div style={{ padding: '14px 20px 140px' }}>
@@ -215,6 +206,33 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
         fontFamily: tokens.serif, fontSize: fs(28), color: tokens.ink,
         letterSpacing: -0.3, fontWeight: 500, marginBottom: 14,
       }}>{t('kids.title')}</div>
+      {updateKids.length > 0 && editingId == null && !adding && (
+        <div data-intake-update style={{
+          marginBottom: 14, padding: 16, borderRadius: 18,
+          background: tokens.primarySoft, border: `1px solid ${tokens.primary}40`,
+        }}>
+          <div style={{ fontFamily: tokens.sans, fontSize: fs(15), fontWeight: 600, color: tokens.ink }}>
+            {t('intake.update.title')}
+          </div>
+          <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.45, margin: '4px 0 12px' }}>
+            {t('intake.update.body')}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {updateKids.map((k) => (
+              <PrimaryButton key={k.id} onClick={() => { setIntakeMode('update'); setIntakeId(k.id); }}>
+                {t('intake.update.cta', { name: k.name })}
+              </PrimaryButton>
+            ))}
+            <button onClick={() => setKids(kids.map((k) => (updateKids.some((u) => u.id === k.id)
+              ? { ...k, intake: { ...k.intake, updatePromptDismissedVersion: questionnaire.version } } : k)))} style={{
+              padding: '12px 16px', borderRadius: 14, background: 'transparent',
+              border: `1px solid ${tokens.line}`, cursor: 'pointer',
+              fontFamily: tokens.sans, fontSize: fs(14), fontWeight: 500, color: tokens.ink2,
+            }}>{t('insights.notNow')}</button>
+          </div>
+        </div>
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {(entitled ? kids : kids.slice(0, 1)).map((k) => {
           const momentsCount = history.filter((h) => h.kidId === k.id).length;
@@ -232,7 +250,7 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <KidFields form={editForm} setForm={setEditForm} autoFocus/>
-                  <button onClick={() => { cancelEdit(); setIntakeId(k.id); }} style={{
+                  <button onClick={() => { cancelEdit(); setIntakeMode('full'); setIntakeId(k.id); }} style={{
                     padding: '12px 14px', borderRadius: 12, cursor: 'pointer',
                     background: tokens.primarySoft, border: `1px solid ${tokens.primary}40`,
                     fontFamily: tokens.sans, fontSize: fs(13), fontWeight: 600, color: tokens.primary,

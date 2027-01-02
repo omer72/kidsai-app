@@ -465,6 +465,12 @@
         "title": "¿Algo más que quieras contarnos?",
         "placeholder": "Lo que nos ayude a entender a tu familia"
       }
+    },
+    "update": {
+      "eyebrow": "Cuestionario actualizado",
+      "title": "Algunas preguntas nuevas",
+      "body": "Actualizamos el cuestionario. Puedes responder solo las preguntas nuevas; es opcional y tus respuestas anteriores se conservan.",
+      "cta": "Responder las preguntas nuevas sobre {{name}}"
     }
   },
   "digest": {

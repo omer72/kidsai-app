@@ -461,6 +461,12 @@
         "title": "Anything else you'd like us to know?",
         "placeholder": "Anything that helps us understand your family"
       }
+    },
+    "update": {
+      "eyebrow": "Questionnaire update",
+      "title": "A few new questions",
+      "body": "We updated the questionnaire. You can answer just the new questions — it's optional, and your earlier answers stay saved.",
+      "cta": "Answer the new questions for {{name}}"
     }
   },
   "digest": {

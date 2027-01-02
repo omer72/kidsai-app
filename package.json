@@ -3,17 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Kidsit AI — parental guidance mobile app (Vite + React + Capacitor)",
+  "description": "Kidsit AI \u2014 parental guidance mobile app (Vite + React + Capacitor)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js && node scripts/validate-questionnaire.mjs",
     "eval:gate": "node scripts/eval/gate.mjs",
     "ios": "vite build && cap sync ios && cap open ios",
     "android": "vite build && cap sync android && cap open android",
     "cap:sync": "vite build && cap sync",
-    "postinstall": "node scripts/patch-in-app-review-proguard.mjs"
+    "postinstall": "node scripts/patch-in-app-review-proguard.mjs",
+    "questionnaire:validate": "node scripts/validate-questionnaire.mjs",
+    "questionnaire:upload": "node scripts/upload-questionnaire.mjs"
   },
   "dependencies": {
     "@capacitor-community/in-app-review": "^8.0.0",
