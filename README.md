@@ -133,3 +133,7 @@ ios/                   # Capacitor iOS shell (Xcode workspace, plist, assets)
 ## Status
 
 Internal build. Not yet on the App Store. IAP wired and tested in sandbox; smart-prompt context and feedback loop validated end-to-end on device.
+
+## Remote questionnaire
+
+See [docs/questionnaire.md](docs/questionnaire.md): editing, validating, uploading to Vercel Blob and rolling back the questionnaire JSON.

@@ -8,7 +8,9 @@ import { aggregateDigest, digestConfig, noteDigestOpened, notificationBody } fro
 import { cancelDigestNotification, syncDigestNotification } from './notifications';
 import { initBilling, offUpdate, refreshEntitlement, billingAvailable, setPaywallEntryAttribute, syncAttribution } from './billing';
 import { InAppReview } from '@capacitor-community/in-app-review';
-import { demoResponse, INTAKE_QUESTIONS } from './constants';
+import { demoResponse } from './constants';
+import { useQuestionnaire } from './questionnaire/useQuestionnaire';
+import { listScreens } from './questionnaire/validate.js';
 import { Icon } from './components/Icons';
 import { IOSDevice } from './components/IOSFrame';
 import { TabBar, ConfirmDialog, PrimaryButton } from './components/primitives';
@@ -114,6 +116,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
   }, [entitled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeKid = useMemo(() => visibleKids.find((k) => k.id === activeKidId) || visibleKids[0], [visibleKids, activeKidId]);
+  const questionnaire = useQuestionnaire();
   const FlowComponent = settings.flow === 'B' ? FlowB : FlowA;
 
   // Apple Review 5.1.2(i) — require explicit consent before any data leaves
@@ -308,7 +311,7 @@ function MainApp({ settings, setSettings, kids, setKids, history, setHistory, se
                 {t('intake.prompt.title', { name: activeKid.name })}
               </div>
               <div style={{ fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2, lineHeight: 1.45, margin: '4px 0 12px' }}>
-                {t('intake.prompt.body', { count: INTAKE_QUESTIONS.length })}
+                {t('intake.prompt.body', { count: listScreens(questionnaire).length })}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <PrimaryButton onClick={() => { setIntakeKidId(activeKid.id); setFirstKidPending(true); setTab('kids'); }} style={{ flex: 1 }}>
