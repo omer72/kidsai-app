@@ -251,3 +251,52 @@ test('N1: dismissing the update card keeps answers and hides it until a newer ve
   v3.sections[1].questions.push({ id: 'parent_new', type: 'scale', since: 3, title: { he: 'היגד', en: 'Statement' }, guidanceLabel: 'new statement' });
   assert.ok(pendingNewQuestions(v3, dismissed).some((x) => x.id === 'parent_new'));
 });
+
+test('app and guidance server use the fixed kidsit.ai URLs, for production and preview', async () => {
+  const client = await import('../src/questionnaire/loader.js');
+  const server = await import('../netlify/lib/questionnaire.js');
+  const prod = 'https://kidsit.ai/app-questionnaire/questionnaire.json';
+  const preview = 'https://kidsit.ai/app-questionnaire/preview/questionnaire.json';
+  assert.equal(client.questionnaireUrl({}), prod);
+  assert.equal(server.questionnaireUrl({}), prod);
+  assert.equal(client.QUESTIONNAIRE_PREVIEW_URL, preview);
+  assert.equal(server.QUESTIONNAIRE_PREVIEW_URL, preview);
+  assert.equal(client.questionnaireUrl({ VITE_QUESTIONNAIRE_URL: preview }), preview);
+  assert.equal(server.questionnaireUrl({ QUESTIONNAIRE_URL: preview }), preview);
+
+  for (const url of [prod, preview]) {
+    const seen = [];
+    const fetchImpl = async (requested) => {
+      seen.push(requested);
+      return new Response(JSON.stringify(bundled), { status: 200 });
+    };
+    const result = await refreshQuestionnaire({ fetchImpl, url, store: memoryStore() });
+    assert.equal(result.source, 'remote');
+    resetQuestionnaireCacheForTests();
+    await loadQuestionnaire({ fetchImpl, env: { QUESTIONNAIRE_URL: url } });
+    assert.deepEqual(seen, [url, url]);
+    resetQuestionnaireCacheForTests();
+  }
+});
+
+test('404 from kidsit.ai (not uploaded or route not deployed) keeps cached or bundled copies', async () => {
+  const notFound = async () => new Response('<html>Not found</html>', { status: 404, headers: { 'Content-Type': 'text/html' } });
+  const empty = await refreshQuestionnaire({ fetchImpl: notFound, store: memoryStore() });
+  assert.equal(empty.source, 'bundled');
+  assert.deepEqual(empty.doc, bundled);
+
+  const newer = { ...clone(bundled), version: bundled.version + 1 };
+  const store = memoryStore({ [CACHE_KEY]: JSON.stringify({ savedAt: 1, doc: newer }) });
+  const cached = await refreshQuestionnaire({ fetchImpl: notFound, store });
+  assert.equal(cached.source, 'cache');
+  assert.equal(cached.doc.version, newer.version);
+  assert.equal(readCachedQuestionnaire(store).version, newer.version);
+
+  resetQuestionnaireCacheForTests();
+  assert.deepEqual(await loadQuestionnaire({ fetchImpl: notFound, env: {}, now: 1000 }), bundled);
+  resetQuestionnaireCacheForTests();
+  await loadQuestionnaire({ fetchImpl: async () => new Response(JSON.stringify(newer)), env: {}, now: 1000 });
+  const after = await loadQuestionnaire({ fetchImpl: notFound, env: {}, now: 1000 + 11 * 60 * 1000 });
+  assert.equal(after.version, newer.version);
+  resetQuestionnaireCacheForTests();
+});

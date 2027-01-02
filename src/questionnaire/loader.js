@@ -1,4 +1,4 @@
-// Remote questionnaire: fetched from Vercel Blob, cached locally, with the
+// Remote questionnaire: fetched from a fixed URL on kidsit.ai, cached locally, with the
 // bundled copy as the last resort. Order of preference at any moment:
 //   valid remote copy > last good cached copy > bundled copy.
 import bundled from './questionnaire.json' with { type: 'json' };
@@ -6,10 +6,12 @@ import { validateQuestionnaire } from './validate.js';
 
 export const BUNDLED_QUESTIONNAIRE = bundled;
 
-// Production file in the kidsit-ai Vercel Blob store (kidsit-blog-audio).
-export const QUESTIONNAIRE_PROD_URL = 'https://kzkqlmkjzjrtpqmf.public.blob.vercel-storage.com/app-questionnaire/questionnaire.json';
+// Fixed URL on our own domain. The website serves the file from Vercel Blob,
+// and storage can change later without an app release.
+export const QUESTIONNAIRE_PROD_URL = 'https://kidsit.ai/app-questionnaire/questionnaire.json';
 // Separate test copy, used only when a build sets VITE_QUESTIONNAIRE_URL.
 export const QUESTIONNAIRE_PREVIEW_PATH = 'app-questionnaire/preview/questionnaire.json';
+export const QUESTIONNAIRE_PREVIEW_URL = 'https://kidsit.ai/app-questionnaire/preview/questionnaire.json';
 
 export const CACHE_KEY = 'kidai.questionnaire.v1';
 const FETCH_TIMEOUT_MS = 6000;

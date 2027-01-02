@@ -107,5 +107,5 @@ export function demoResponse(lang) {
 
 // "Get to Know Your Child" intake. The questions live in
 // src/questionnaire/questionnaire.json (bundled fallback of the remote file on
-// Vercel Blob). Kept as an export for older imports.
+// kidsit.ai). Kept as an export for older imports.
 export { BUNDLED_QUESTIONNAIRE as INTAKE_QUESTIONNAIRE } from './questionnaire/loader.js';

@@ -5,7 +5,8 @@
 import bundled from '../../src/questionnaire/questionnaire.json' with { type: 'json' };
 import { validateQuestionnaire } from '../../src/questionnaire/validate.js';
 
-export const QUESTIONNAIRE_PROD_URL = 'https://kzkqlmkjzjrtpqmf.public.blob.vercel-storage.com/app-questionnaire/questionnaire.json';
+export const QUESTIONNAIRE_PROD_URL = 'https://kidsit.ai/app-questionnaire/questionnaire.json';
+export const QUESTIONNAIRE_PREVIEW_URL = 'https://kidsit.ai/app-questionnaire/preview/questionnaire.json';
 const TTL_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 2500;
 const MAX_BYTES = 200000;

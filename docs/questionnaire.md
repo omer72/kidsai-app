@@ -1,8 +1,9 @@
 # Remote questionnaire (שאלון מרחוק)
 
 The "Get to know your child" questionnaire is a JSON file. The app downloads it
-from Vercel Blob, so wording, options and new statements can change without an
-app-store release.
+from a fixed URL on kidsit.ai, so wording, options and new statements can change
+without an app-store release. The website reads the file from Vercel Blob;
+storage can change later without updating the app.
 
 ## Where it lives
 
@@ -14,12 +15,15 @@ app-store release.
 | Upload script | `scripts/upload-questionnaire.mjs` |
 | Blob store | `kidsit-blog-audio` (connected to the Vercel project `kidsit-ai`), host `https://kzkqlmkjzjrtpqmf.public.blob.vercel-storage.com` |
 | Production pathname (intended) | `app-questionnaire/questionnaire.json` |
+| Production URL (app and guidance server) | `https://kidsit.ai/app-questionnaire/questionnaire.json` |
 | Preview/test pathname | `app-questionnaire/preview/questionnaire.json` |
+| Preview/test URL | `https://kidsit.ai/app-questionnaire/preview/questionnaire.json` |
 | History copies of replaced production files | `app-questionnaire/history/questionnaire-v<version>-<timestamp>.json` |
 
 The production file has not been uploaded yet; that waits for Omer's approval.
-Until it exists, the Blob URL returns 404 and every client uses its cached or
-bundled copy.
+Until it exists, or while the website route is not deployed yet, the kidsit.ai
+URL returns 404 and every client uses its cached or bundled copy. Neither the
+app nor the guidance server fetches the Blob directly.
 
 A build can point at another file with `VITE_QUESTIONNAIRE_URL` (app) — for
 example the preview copy. The guidance function reads `QUESTIONNAIRE_URL` if
@@ -109,16 +113,17 @@ Text questions have an optional `placeholder`. Every text needs `he` and `en`; `
    ```
    npm run questionnaire:upload -- --dry-run
    npm run questionnaire:upload            # uploads to app-questionnaire/preview/questionnaire.json
-   node scripts/validate-questionnaire.mjs --url https://kzkqlmkjzjrtpqmf.public.blob.vercel-storage.com/app-questionnaire/preview/questionnaire.json
+   node scripts/validate-questionnaire.mjs --url https://kidsit.ai/app-questionnaire/preview/questionnaire.json
    ```
-   To see the preview copy in the app, build or run with `VITE_QUESTIONNAIRE_URL=<preview URL>`.
+   To see the preview copy in the app, build or run with `VITE_QUESTIONNAIRE_URL=https://kidsit.ai/app-questionnaire/preview/questionnaire.json`.
 4. Publish to production (only after approval):
    ```
    npm run questionnaire:upload -- --target production --confirm-production
-   node scripts/validate-questionnaire.mjs --url https://kzkqlmkjzjrtpqmf.public.blob.vercel-storage.com/app-questionnaire/questionnaire.json
+   node scripts/validate-questionnaire.mjs --url https://kidsit.ai/app-questionnaire/questionnaire.json
    ```
    The script first saves the current production file under `app-questionnaire/history/`.
-   Blob may serve the previous copy for up to 60 seconds (`cache-control-max-age 60`).
+   Blob may serve the previous copy for up to 60 seconds (`cache-control-max-age 60`). The website
+   caches its response for 60 seconds, with up to 60 more seconds of stale-while-revalidate.
    The upload needs the store's read-write token in `BLOB_READ_WRITE_TOKEN`, or a
    Vercel CLI logged in and linked to `kidsit-ai`. Never commit the token.
 5. Commit the edited JSON too, so the bundled fallback matches production in the next app release.

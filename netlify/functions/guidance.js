@@ -473,7 +473,7 @@ export default async function handler(req) {
   try {
     const body = await req.json();
     const client = new OpenAI({ apiKey: key });
-    // Picks up questionnaire changes published to Vercel Blob; falls back to the bundled copy.
+    // Picks up questionnaire changes from kidsit.ai; falls back to the bundled copy.
     const questionnaire = await loadQuestionnaire();
     const prepared = prepareGuidance(body, questionnaire);
     const language = prepared.language;

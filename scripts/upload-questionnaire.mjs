@@ -22,6 +22,11 @@ export const PATHS = {
   production: 'app-questionnaire/questionnaire.json',
 };
 const HISTORY_PREFIX = 'app-questionnaire/history/';
+// Uploads go to Blob; the app and server read the same file through kidsit.ai.
+const PUBLIC_URLS = {
+  preview: 'https://kidsit.ai/app-questionnaire/preview/questionnaire.json',
+  production: 'https://kidsit.ai/app-questionnaire/questionnaire.json',
+};
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -49,6 +54,7 @@ if (!check.ok) {
 const pathname = PATHS[target];
 console.log(`Valid: ${file} (version ${doc.version})`);
 console.log(`Target: ${target} -> ${BLOB_HOST}/${pathname}`);
+console.log(`App URL: ${PUBLIC_URLS[target]}`);
 if (dryRun) { console.log('Dry run: nothing uploaded.'); process.exit(0); }
 
 function vercel(argv) {
@@ -78,6 +84,6 @@ if (!put.ok) {
   console.error('Upload failed. Is the Vercel CLI logged in (vercel login) and linked to kidsit-ai, or BLOB_READ_WRITE_TOKEN set?');
   process.exit(1);
 }
-console.log(`Uploaded. URL: ${BLOB_HOST}/${pathname}`);
-console.log('Blob can cache for up to 60 seconds; check with:');
-console.log(`  node scripts/validate-questionnaire.mjs --url ${BLOB_HOST}/${pathname}`);
+console.log(`Uploaded to Blob. App URL: ${PUBLIC_URLS[target]}`);
+console.log('The website and Blob cache for a short time; check with:');
+console.log(`  node scripts/validate-questionnaire.mjs --url ${PUBLIC_URLS[target]}`);
