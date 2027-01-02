@@ -10,6 +10,16 @@ Each App Store version maps to `MARKETING_VERSION` in `ios/App/App.xcodeproj/pro
 
 ---
 
+## [1.0.23] — 2027-01-02
+
+iOS **1.0.23 (25)**. Android **1.0.23 (28)**. Paste-ready notes: `docs/release-notes-1.0.23.md`. Play reads `release-notes/play/he-IL.txt` and `release-notes/play/en-US.txt`.
+
+### Changed
+- **Remote questionnaire (PR #35).** The app loads questionnaire v2 from kidsit.ai, so the questionnaire can update without an app-store release. The bundled copy remains the offline fallback.
+- **New questionnaire questions.** Frustration, independence, and an optional section about parenting.
+
+---
+
 ## [1.0.22] — 2026-12-17
 
 iOS **1.0.22 (24)**. Android **1.0.22 (27)**.
