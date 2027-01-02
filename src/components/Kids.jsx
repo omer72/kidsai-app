@@ -6,7 +6,7 @@ import { Avatar, Card, PrimaryButton } from './primitives';
 import { kidAgeYears } from '../storage';
 import { KidIntake } from './KidIntake';
 import { useQuestionnaire } from '../questionnaire/useQuestionnaire';
-import { pendingNewQuestions } from '../questionnaire/answers.js';
+import { dismissUpdatePrompt, pendingNewQuestions } from '../questionnaire/answers.js';
 
 const COLORS = ['#2E5BFF', '#7C5BE8', '#4AAE8C', '#E5A64B', '#D94A5C', '#5B48D4'];
 
@@ -193,7 +193,14 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
         initial={intakeKid.intake}
         mode={intakeMode}
         onSave={(intake) => setKids(kids.map((k) => (k.id === intakeId ? { ...k, intake, age: intakeAge(intake) ?? k.age } : k)))}
-        onCancel={() => { setIntakeId(null); onIntakeClose?.(); }}
+        onCancel={() => {
+          // Leaving an update without finishing dismisses the card for this version.
+          if (intakeMode === 'update' && pendingNewQuestions(questionnaire, intakeKid.intake).length > 0) {
+            setKids(kids.map((k) => (k.id === intakeId
+              ? { ...k, intake: dismissUpdatePrompt(k.intake, questionnaire.version) } : k)));
+          }
+          setIntakeId(null); onIntakeClose?.();
+        }}
       />
     );
   }
@@ -219,7 +226,12 @@ export function KidsScreen({ kids, setKids, activeKid, setActiveKid, history, en
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {updateKids.map((k) => (
-              <PrimaryButton key={k.id} onClick={() => { setIntakeMode('update'); setIntakeId(k.id); }}>
+              <PrimaryButton key={k.id} onClick={() => {
+                  // Recorded when opened, so switching tabs or reloading also dismisses it.
+                  setKids(kids.map((x) => (x.id === k.id
+                    ? { ...x, intake: dismissUpdatePrompt(x.intake, questionnaire.version) } : x)));
+                  setIntakeMode('update'); setIntakeId(k.id);
+                }}>
                 {t('intake.update.cta', { name: k.name })}
               </PrimaryButton>
             ))}

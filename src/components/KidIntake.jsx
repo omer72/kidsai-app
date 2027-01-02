@@ -21,7 +21,7 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
   const base = useMemo(() => normalizeIntake(initial), [initial]);
   const screens = useMemo(() => {
     if (mode === 'update') {
-      const ids = new Set(pendingNewQuestions(doc, base).map((q) => q.id));
+      const ids = new Set(pendingNewQuestions(doc, { ...base, updatePromptDismissedVersion: undefined }).map((q) => q.id));
       const only = listScreens(doc, { only: ids });
       if (only.length) return only;
     }
@@ -51,11 +51,13 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
       : [...picked, o.id];
     setState((s) => ({ ...s, answers: { ...s.answers, [q.id]: next } }));
   };
-  const setScale = (q, value) => setState((s) => {
-    const picked = s.answers[q.id] || [];
-    const next = picked[0] === String(value) ? [] : [String(value)];
-    return { ...s, answers: { ...s.answers, [q.id]: next } };
-  });
+  // Selecting a value never clears it, also when it is already selected.
+  const setScale = (q, value) => setState((s) => ({ ...s, answers: { ...s.answers, [q.id]: [String(value)] } }));
+  const clearScale = (q, event) => {
+    const group = event.currentTarget.parentElement?.querySelector('[role="radiogroup"]');
+    setState((s) => ({ ...s, answers: { ...s.answers, [q.id]: [] } }));
+    group?.querySelector('[role="radio"]')?.focus();
+  };
   const setOther = (q, v) => setState((s) => ({ ...s, other: { ...s.other, [q.id]: v } }));
   const setText = (q, v) => setState((s) => ({ ...s, text: { ...s.text, [q.id]: v } }));
 
@@ -104,19 +106,53 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
 
   const renderScale = (q, section, { compact = false } = {}) => {
     const scale = scaleFor(q, section);
-    const picked = (state.answers[q.id] || [])[0];
     const values = [];
     for (let v = scale.min; v <= scale.max; v++) values.push(v);
     const minLabel = tx(scale.minLabel);
     const maxLabel = tx(scale.maxLabel);
+    const picked = (state.answers[q.id] || [])[0];
+    const hasSelection = Number(picked) >= scale.min && Number(picked) <= scale.max && String(Number(picked)) === picked;
+    const tabbable = hasSelection ? Number(picked) : scale.min;
+    const title = tx(q.title, { name: kidName });
+
+    // ARIA radio group: arrows move and select, wrapping at the ends.
+    // Horizontal arrows follow the reading direction.
+    const onKeyDown = (e, v) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+        e.preventDefault();
+        setScale(q, v);
+        return;
+      }
+      const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+      const at = values.indexOf(v);
+      let next = null;
+      switch (e.key) {
+        case 'ArrowRight': next = at + (rtl ? -1 : 1); break;
+        case 'ArrowLeft': next = at + (rtl ? 1 : -1); break;
+        case 'ArrowDown': next = at + 1; break;
+        case 'ArrowUp': next = at - 1; break;
+        case 'Home': next = 0; break;
+        case 'End': next = values.length - 1; break;
+        default: return;
+      }
+      e.preventDefault();
+      next = (next + values.length) % values.length;
+      setScale(q, values[next]);
+      e.currentTarget.parentElement?.querySelectorAll('[role="radio"]')[next]?.focus();
+    };
     return (
-      <div role="radiogroup" aria-label={tx(q.title, { name: kidName })} data-scale={q.id}>
+      <div>
+      <div role="radiogroup" aria-label={title} data-scale={q.id}>
         <div style={{ display: 'flex', gap: 8 }}>
           {values.map((v) => {
             const on = picked === String(v);
             return (
               <button
                 key={v} type="button" role="radio" aria-checked={on}
+                className="kidsit-scale-option" tabIndex={v === tabbable ? 0 : -1}
+                onKeyDown={(e) => onKeyDown(e, v)}
+                onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Spacebar') e.preventDefault(); }}
                 aria-label={`${v}${v === scale.min ? ` – ${minLabel}` : v === scale.max ? ` – ${maxLabel}` : ''}`}
                 onClick={() => setScale(q, v)}
                 style={{
@@ -126,7 +162,8 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
                   border: `1.5px solid ${on ? tokens.primary : tokens.line}`,
                   boxShadow: on ? `0 0 0 3px ${tokens.primarySoft}` : 'none',
                   fontFamily: tokens.sans, fontSize: fs(compact ? 16 : 18), fontWeight: 600,
-                  transition: 'all .15s', padding: 0,
+                  transition: 'background .15s, border-color .15s, color .15s, box-shadow .15s', padding: 0,
+                  '--scale-focus': tokens.ink,
                 }}
               >{v}</button>
             );
@@ -139,6 +176,20 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
           <span style={{ flex: 1, textAlign: 'start' }}>{scale.min} · {minLabel}</span>
           <span style={{ flex: 1, textAlign: 'end' }}>{scale.max} · {maxLabel}</span>
         </div>
+      </div>
+      {!q.required && hasSelection && (
+        <button
+          type="button" className="kidsit-scale-option" data-scale-clear={q.id}
+          aria-label={t('intake.clearAnswer') + ' – ' + title}
+          onClick={(e) => clearScale(q, e)}
+          style={{
+            marginTop: 4, minHeight: 44, padding: '8px 4px', background: 'transparent',
+            border: 'none', borderRadius: 8, cursor: 'pointer', textDecoration: 'underline',
+            fontFamily: tokens.sans, fontSize: fs(13), color: tokens.ink2,
+            '--scale-focus': tokens.ink,
+          }}
+        >{t('intake.clearAnswer')}</button>
+      )}
       </div>
     );
   };
@@ -188,6 +239,12 @@ export function KidIntake({ kidName, initial, onSave, onCancel, mode = 'full' })
 
   return (
     <div style={{ padding: '14px 20px 140px' }} data-intake-screen={group ? section.id : q.id}>
+      <style>{`
+        button.kidsit-scale-option:focus-visible {
+          outline: 3px solid var(--scale-focus, currentColor);
+          outline-offset: 3px;
+        }
+        `}</style>
       <div style={{ display: 'flex', gap: 5, marginBottom: 18 }}>
         {screens.map((_, j) => (
           <div key={j} style={{

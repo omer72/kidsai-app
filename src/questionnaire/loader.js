@@ -65,6 +65,9 @@ export async function refreshQuestionnaire({ fetchImpl = typeof fetch !== 'undef
     if (!check.ok) return { ...fallback(), error: 'invalid questionnaire' };
     // An older remote file never replaces a newer bundled one shipped in an app update.
     if (doc.version < bundled.version) return { ...fallback(), error: 'remote older than bundled' };
+    // Nor does it replace a newer cached copy; the cache stays untouched.
+    const cached = readCachedQuestionnaire(store);
+    if (cached && doc.version < cached.version) return { ...fallback(), error: 'remote older than cached' };
     writeCachedQuestionnaire(doc, store);
     return { doc, source: 'remote' };
   } catch (err) {

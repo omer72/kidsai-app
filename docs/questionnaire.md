@@ -31,8 +31,9 @@ set, otherwise the production URL. Neither is required.
    `kidai.questionnaire.v1`), if it is valid and not older than the bundled
    version; otherwise the bundled copy.
 2. In the background the app downloads the remote file (6 s timeout). If it is
-   valid JSON and passes validation, it replaces the current questionnaire and
-   is cached.
+   valid JSON, passes validation and its version is not lower than the cached
+   or bundled copy, it replaces the current questionnaire and is cached. An
+   older file is ignored and the cache is left unchanged.
 3. No network, HTTP error, invalid JSON or failed validation: keep the cached
    copy, or the bundled copy if there is no valid cache.
 
@@ -133,8 +134,9 @@ Text questions have an optional `placeholder`. Every text needs `he` and `en`; `
 - Or delete the production blob (`vercel blob del app-questionnaire/questionnaire.json`): clients that
   never cached it use the bundled copy; clients that cached the bad copy keep it until a valid file is published,
   so prefer re-uploading a good file.
-- Keep the rolled-back `version` equal to or higher than the bundled version; clients ignore a remote file
-  whose version is lower than the bundled one.
+- Before uploading, set the rolled-back file's `version` to the current published version plus 1 (or keep it
+  equal). The app and the guidance function ignore a remote file whose version is lower than their cached copy
+  or the bundled copy, so a rollback with an old, lower version would not reach them.
 
 ## Existing users
 
@@ -145,4 +147,16 @@ Text questions have an optional `placeholder`. Every text needs `he` and `en`; `
 - Birth date was removed from the add/edit child form. Birth dates already saved stay stored and are still
   used for the child's age.
 - A parent who completed the questionnaire sees a card on the Kids screen offering to answer only the new
-  questions (frustration, independence, part B). It is optional and shown once per questionnaire version.
+  questions (frustration, independence, part B). It is optional and dismissed for that questionnaire version
+  as soon as the parent opens it. Pressing Back to leave the update without finishing, "Not now", switching
+  tabs, or reloading after opening it all leave the card dismissed, so it does not return on every visit.
+  Previously saved answers are kept. The parent can still open the full questionnaire from the child's edit
+  form. If the parent has neither opened nor dismissed the card, it remains visible. A later questionnaire
+  version that adds questions offers the card again.
+
+## Scale keyboard controls
+
+The scale is an ARIA radio group with one Tab stop: the selected value, or the first value if none is selected.
+Arrow keys move and select (left and right follow the reading direction, so they are flipped in Hebrew), and
+Home and End go to the first and last value. Enter and Space select the focused value and never clear it.
+Optional questions have a separate "Clear answer" button.

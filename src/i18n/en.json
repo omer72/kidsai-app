@@ -467,7 +467,8 @@
       "title": "A few new questions",
       "body": "We updated the questionnaire. You can answer just the new questions — it's optional, and your earlier answers stay saved.",
       "cta": "Answer the new questions for {{name}}"
-    }
+    },
+    "clearAnswer": "Clear answer"
   },
   "digest": {
     "bannerTitleWeek": "This week with {{name}}",

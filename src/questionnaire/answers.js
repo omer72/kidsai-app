@@ -52,6 +52,12 @@ export function pendingNewQuestions(doc, intake) {
   return listQuestions(doc).filter((q) => (q.since ?? 1) > seen && !isAnswered(q, intake));
 }
 
+// Marks the one-time update card as dismissed for this version. Saved answers are kept.
+export function dismissUpdatePrompt(intake, version) {
+  if (!intake) return intake;
+  return { ...intake, updatePromptDismissedVersion: version };
+}
+
 // Drops answers that no longer fit the questionnaire (removed option, value
 // outside the scale) while keeping retired answers untouched.
 export function pruneIntake(doc, intake) {

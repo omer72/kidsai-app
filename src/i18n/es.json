@@ -471,7 +471,8 @@
       "title": "Algunas preguntas nuevas",
       "body": "Actualizamos el cuestionario. Puedes responder solo las preguntas nuevas; es opcional y tus respuestas anteriores se conservan.",
       "cta": "Responder las preguntas nuevas sobre {{name}}"
-    }
+    },
+    "clearAnswer": "Borrar respuesta"
   },
   "digest": {
     "bannerTitleWeek": "Esta semana con {{name}}",

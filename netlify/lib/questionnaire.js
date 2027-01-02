@@ -46,7 +46,7 @@ export async function loadQuestionnaire({ fetchImpl = globalThis.fetch, env = pr
   if (!inflight) {
     inflight = download(fetchImpl, questionnaireUrl(env)).then((doc) => {
       checkedAt = Date.now();
-      if (doc) lastGood = doc;
+      if (doc && (!lastGood || doc.version >= lastGood.version) && doc.version >= bundled.version) lastGood = doc;
       inflight = null;
     });
   }

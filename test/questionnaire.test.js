@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import bundled from '../src/questionnaire/questionnaire.json' with { type: 'json' };
 import { validateQuestionnaire, listQuestions, listScreens } from '../src/questionnaire/validate.js';
 import { CACHE_KEY, initialQuestionnaire, readCachedQuestionnaire, refreshQuestionnaire } from '../src/questionnaire/loader.js';
-import { normalizeIntake, pendingNewQuestions, pruneIntake } from '../src/questionnaire/answers.js';
+import { dismissUpdatePrompt, normalizeIntake, pendingNewQuestions, pruneIntake } from '../src/questionnaire/answers.js';
 import { buildGuidanceRequest } from '../src/guidanceRequest.js';
 import { guidancePromptFromBody, prepareGuidance } from '../netlify/functions/guidance.js';
 import { loadQuestionnaire, resetQuestionnaireCacheForTests } from '../netlify/lib/questionnaire.js';
@@ -203,4 +203,51 @@ test('server loader falls back to bundled when the blob is missing or invalid', 
   const kept = await loadQuestionnaire({ fetchImpl: respond("", 500), now: Date.now() + 11 * 60 * 1000 });
   assert.equal(kept.version, 5);
   resetQuestionnaireCacheForTests();
+});
+
+const versioned = (version) => ({ ...clone(bundled), version });
+
+test('F1 client: remote v3 does not replace cached v4 (bundled v2)', async () => {
+  assert.equal(bundled.version, 2);
+  const v4 = versioned(4);
+  const v3 = versioned(3);
+  const raw = JSON.stringify({ savedAt: 1, doc: v4 });
+  const store = memoryStore({ [CACHE_KEY]: raw });
+  const r = await refreshQuestionnaire({ fetchImpl: respond(JSON.stringify(v3)), store });
+  assert.equal(r.source, 'cache');
+  assert.equal(r.doc.version, 4);
+  assert.equal(r.error, 'remote older than cached');
+  assert.equal(store.getItem(CACHE_KEY), raw);
+
+  // Same or newer versions are still accepted.
+  const same = await refreshQuestionnaire({ fetchImpl: respond(JSON.stringify(v4)), store });
+  assert.equal(same.source, 'remote');
+  assert.equal(same.doc.version, 4);
+  const newer = await refreshQuestionnaire({ fetchImpl: respond(JSON.stringify(versioned(5))), store });
+  assert.equal(newer.source, 'remote');
+  assert.equal(readCachedQuestionnaire(store).version, 5);
+});
+
+test('F1 server: remote v3 does not replace cached v4 (bundled v2)', async () => {
+  resetQuestionnaireCacheForTests();
+  let now = Date.now();
+  const load = (doc) => {
+    now += 11 * 60 * 1000;
+    return loadQuestionnaire({ fetchImpl: respond(JSON.stringify(doc)), now });
+  };
+  assert.equal((await load(versioned(4))).version, 4);
+  assert.equal((await load(versioned(3))).version, 4);
+  assert.equal((await load(versioned(4))).version, 4);
+  assert.equal((await load(versioned(5))).version, 5);
+  resetQuestionnaireCacheForTests();
+});
+
+test('N1: dismissing the update card keeps answers and hides it until a newer version', () => {
+  const dismissed = dismissUpdatePrompt(OLD_INTAKE, 2);
+  assert.deepEqual(dismissed.answers, OLD_INTAKE.answers);
+  assert.deepEqual(pendingNewQuestions(bundled, dismissed), []);
+  assert.ok(dismissed.updatePromptDismissedVersion === 2);
+  const v3 = versioned(3);
+  v3.sections[1].questions.push({ id: 'parent_new', type: 'scale', since: 3, title: { he: 'היגד', en: 'Statement' }, guidanceLabel: 'new statement' });
+  assert.ok(pendingNewQuestions(v3, dismissed).some((x) => x.id === 'parent_new'));
 });
